@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resumen de la plataforma · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="plataforma" data-page="panel-plataforma" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="page-head__eyebrow">Administración de la plataforma</div>
+        <h1>Resumen de la plataforma</h1>
+        <p>Vista global de los negocios afiliados, sus accesos y los usuarios de CreditPyme.</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="btn btn--secondary" href="usuarios.html"><i data-i="users"></i>Usuarios y accesos</a>
+        <a class="btn btn--primary" href="negocios.html?nuevo=1"><i data-i="plus"></i>Afiliar negocio</a>
+      </div>
+    </div>
+
+    <section class="card stat-strip" aria-label="Indicadores de la plataforma">
+      <div class="kpi"><div class="kpi__label">Negocios afiliados</div><div class="kpi__value" id="k-total"></div><div class="kpi__meta">Registrados en la plataforma</div></div>
+      <div class="kpi"><div class="kpi__label">Con acceso activo <i data-h="neg-estado"></i></div><div class="kpi__value" id="k-activos"></div><div class="kpi__meta" id="k-inactivos"></div></div>
+      <div class="kpi"><div class="kpi__label">Usuarios</div><div class="kpi__value" id="k-usuarios"></div><div class="kpi__meta">En los tres perfiles</div></div>
+      <div class="kpi"><div class="kpi__label">Clientes registrados</div><div class="kpi__value" id="k-clientes"></div><div class="kpi__meta">En todos los negocios</div></div>
+    </section>
+
+    <section class="grid grid-main mt-24">
+      <div class="card">
+        <div class="card__head">
+          <div><h2>Clientes por negocio</h2><div class="subtle">Clientes registrados por cada establecimiento afiliado</div></div>
+          <a class="link-more" href="negocios.html">Ver negocios <i data-i="chev"></i></a>
+        </div>
+        <div class="card__body"><div class="hbars" id="hbars"></div></div>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Últimas afiliaciones</h2></div>
+        <div class="card__body"><ul class="feed" id="altas"></ul></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      var act = D.negocios.filter(function (n) { return n.estado === "Activo"; }).length;
+      var clientes = D.negocios.reduce(function (a, n) { return a + n.clientes; }, 0);
+      $("k-total").textContent = D.negocios.length;
+      $("k-activos").textContent = act;
+      $("k-inactivos").textContent = (D.negocios.length - act) + " con acceso suspendido";
+      $("k-usuarios").textContent = D.usuarios.length;
+      $("k-clientes").textContent = clientes;
+
+      var max = Math.max.apply(null, D.negocios.map(function (n) { return n.clientes; }));
+      $("hbars").innerHTML = D.negocios.slice().sort(function (a, b) { return b.clientes - a.clientes; }).map(function (n) {
+        return '<div><div class="hbar__row"><span><b>' + CP.esc(n.nombre) + '</b> <span class="subtle">· ' + CP.esc(n.rubro) + '</span></span><span class="num">' + n.clientes + "</span></div>" +
+          '<div class="hbar__track"><span style="width:' + (n.clientes / max * 100).toFixed(1) + '%"></span></div></div>';
+      }).join("");
+
+      function fecha(s) { var p = s.split("/"); return p[2] + p[1] + p[0]; }
+      $("altas").innerHTML = D.negocios.slice().sort(function (a, b) { return fecha(b.alta) < fecha(a.alta) ? -1 : 1; }).map(function (n) {
+        var activo = n.estado === "Activo";
+        return '<li><span class="feed__dot feed__dot--' + (activo ? "ok" : "") + '"></span><span class="feed__title">' + CP.esc(n.nombre) + '</span><span class="feed__amount">' + CP.badge(n.estado) + '</span>' +
+          '<span class="feed__meta">' + n.id + " · alta " + n.alta + " · " + n.admin + "</span></li>";
+      }).join("");
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clientes · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="negocio" data-page="clientes" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / Clientes</div>
+        <h1>Clientes y accesos</h1>
+        <p>Registra clientes, consulta su estado, su situación de pago y el uso de su línea de crédito.</p>
+      </div>
+      <div class="page-head__actions">
+        <button class="btn btn--primary" data-open="#drawer-cliente"><i data-i="plus"></i>Registrar cliente</button>
+      </div>
+    </div>
+
+    <div class="card card--flush">
+      <div class="table-toolbar">
+        <label class="search"><span class="sr-only">Buscar cliente</span><i data-i="search"></i><input class="input" type="search" placeholder="Buscar por nombre, documento o correo" data-filter="#tb-clientes"></label>
+        <select class="select" aria-label="Filtrar por estado"><option>Todos los estados</option><option>Activo</option><option>Inactivo</option></select>
+        <select class="select" aria-label="Filtrar por situación"><option>Toda situación</option><option>Al día</option><option>En mora</option></select>
+        <span class="subtle" style="margin-left:auto" id="conteo"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead>
+            <tr>
+              <th>Cliente</th><th class="hide-md">Contacto</th>
+              <th class="num"><span class="th-help">Límite <i data-h="cc-limite"></i></span></th>
+              <th class="num"><span class="th-help">Utilizado <i data-h="v-utilizado"></i></span></th>
+              <th class="num"><span class="th-help">Disponible <i data-h="v-disponible"></i></span></th>
+              <th><span class="th-help">Situación <i data-h="cli-situacion"></i></span></th>
+              <th><span class="th-help">Estado <i data-h="cli-estado"></i></span></th>
+              <th><span class="sr-only">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody id="tb-clientes"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Registro de cliente -->
+  <aside class="drawer" id="drawer-cliente" aria-hidden="true" aria-labelledby="dc-title" role="dialog">
+    <div class="drawer__head">
+      <div><h2 id="dc-title">Registrar cliente</h2><p class="subtle">Los campos con <span style="color:var(--bad-fg)">*</span> son obligatorios.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><i data-i="close"></i></button>
+    </div>
+    <div class="drawer__body">
+      <div class="form-section">
+        <div class="form-section__head"><h3>Datos personales</h3></div>
+        <div class="form-grid">
+          <div class="field col-12"><label class="field__label" for="c-nom">Nombres y apellidos <span class="req">*</span> <i data-h="cli-nombre"></i></label><input class="input" id="c-nom" maxlength="100" placeholder="Ej.: María Elena Torres Ruiz"></div>
+          <div class="field col-6"><label class="field__label" for="c-doc">Documento de identidad <span class="req">*</span> <i data-h="cli-doc"></i></label><input class="input" id="c-doc" maxlength="15" inputmode="numeric" placeholder="8 dígitos"></div>
+          <div class="field col-6"><label class="field__label" for="c-tel">Teléfono <i data-h="cli-tel"></i></label><input class="input" id="c-tel" maxlength="15" inputmode="tel" placeholder="9XX XXX XXX"></div>
+          <div class="field col-12"><label class="field__label" for="c-mail">Correo electrónico <i data-h="cli-correo"></i></label><input class="input" id="c-mail" type="email" maxlength="100" placeholder="nombre@dominio.pe"></div>
+          <div class="field col-12"><span class="field__label">Estado <i data-h="cli-estado"></i></span>
+            <div class="segmented" role="group" aria-label="Estado del cliente"><button type="button" aria-pressed="true" data-value="Activo">Activo</button><button type="button" aria-pressed="false" data-value="Inactivo">Inactivo</button></div></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section__head"><h3>Acceso al portal</h3></div>
+        <label class="check"><input type="checkbox" checked> Crear usuario con perfil Cliente usando su correo <i data-h="cli-acceso"></i></label>
+        <div class="alert alert--info mt-16"><i data-i="info"></i><div>Después de registrarlo, define su <b>límite, plazo, tasas y fechas de corte y pago</b> en <a href="condiciones.html">Condiciones de crédito</a>. Sin condiciones no puede comprar al crédito.</div></div>
+      </div>
+    </div>
+    <div class="drawer__foot">
+      <button class="btn btn--secondary" data-close>Cancelar</button>
+      <button class="btn btn--primary" data-toast="Cliente registrado. Ya puedes definir sus condiciones de crédito." data-close-after><i data-i="check"></i>Guardar cliente</button>
+    </div>
+  </aside>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA;
+      document.getElementById("tb-clientes").innerHTML = D.clientes.map(function (c) {
+        var activo = c.estado === "Activo";
+        return "<tr>" +
+          '<td class="td-main" data-label="Cliente">' + CPR.personCell(c.nombre, "DNI " + c.doc + " · " + c.id) + "</td>" +
+          '<td class="hide-md" data-label="Contacto"><div>' + c.correo + '</div><div class="cell-sub">' + c.tel + "</div></td>" +
+          '<td class="num" data-label="Límite">' + CP.money(c.cond.limite) + "</td>" +
+          '<td class="num" data-label="Utilizado">' + CP.money(c.utilizado) + "</td>" +
+          '<td class="num" data-label="Disponible"><b>' + (activo ? CP.money(c.disponible) : "—") + "</b></td>" +
+          '<td data-label="Situación">' + CP.badge(c.situacion) + "</td>" +
+          '<td data-label="Estado">' + CP.badge(c.estado) + "</td>" +
+          '<td data-label="Acciones"><div class="row" style="flex-wrap:nowrap;gap:2px;justify-content:flex-end">' +
+            '<a class="icon-btn" href="condiciones.html?cliente=' + c.id + '" title="Condiciones de crédito" aria-label="Condiciones de crédito de ' + CP.esc(c.nombre) + '">' + CP.icon("percent") + "</a>" +
+            '<a class="icon-btn" href="cuenta-corriente.html?cliente=' + c.id + '" title="Cuenta corriente" aria-label="Cuenta corriente de ' + CP.esc(c.nombre) + '">' + CP.icon("file") + "</a>" +
+            '<button class="icon-btn" data-open="#drawer-cliente" title="Editar" aria-label="Editar ' + CP.esc(c.nombre) + '">' + CP.icon("edit") + "</button>" +
+          "</div></td></tr>";
+      }).join("");
+      document.getElementById("conteo").textContent = D.clientes.length + " clientes";
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+  <script>if (new URLSearchParams(location.search).get("nuevo")) addEventListener("load", function () { CP.open("#drawer-cliente"); });</script>
+</body>
+</html>

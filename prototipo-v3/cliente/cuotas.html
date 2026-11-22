@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis cuotas · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="cliente" data-page="cuotas" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="portal.html">Resumen</a> / Mis cuotas</div>
+        <h1>Mis cuotas</h1>
+        <p>Cronograma de tu operación en cuotas: fechas de vencimiento, importes y estado de pago.</p>
+      </div>
+    </div>
+
+    <section class="card stat-strip" aria-label="Resumen de la operación">
+      <div class="kpi"><div class="kpi__label">Operación</div><div class="kpi__value" style="font-size:19px;padding:4px 0 2px"><span class="mono">VCR-2026-0101</span></div><div class="kpi__meta">Compra del 05/09/2026 · S/ 2,840.00</div></div>
+      <div class="kpi"><div class="kpi__label">Cuota mensual <i data-h="v-cuota"></i></div><div class="kpi__value"><small>S/</small>519.67</div><div class="kpi__meta">6 cuotas · última S/ 519.69 (ajuste)</div></div>
+      <div class="kpi"><div class="kpi__label">Cuotas pagadas</div><div class="kpi__value">0 <small>de 6</small></div><div class="meter"><span style="width:0"></span></div></div>
+      <div class="kpi"><div class="kpi__label">Capital pendiente <i data-h="k-deuda"></i></div><div class="kpi__value"><small>S/</small>2,899.97</div><div class="kpi__meta">Incluye S/ 59.97 de interés de gracia capitalizado</div></div>
+    </section>
+
+    <section class="card card--flush mt-16">
+      <div class="card__head" style="padding-bottom:12px">
+        <div><h2>Cronograma</h2><div class="subtle">Método francés · TEA 28.5 % (TEM 2.1116422 %) · meses de 30 días</div></div>
+        <button class="btn btn--secondary btn--sm" data-toast="Preparando el cronograma en PDF…"><i data-i="download"></i>Descargar</button>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead><tr>
+            <th>N.º</th><th>Vencimiento</th>
+            <th class="num"><span class="th-help">Saldo inicial <i data-h="cr-saldo-ini"></i></span></th>
+            <th class="num"><span class="th-help">Interés <i data-h="cr-interes"></i></span></th>
+            <th class="num"><span class="th-help">Amortización <i data-h="cr-amort"></i></span></th>
+            <th class="num">Cuota</th>
+            <th class="num"><span class="th-help">Saldo final <i data-h="cr-saldo-fin"></i></span></th>
+            <th>Estado</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot><tr><td>Totales</td><td></td><td></td><td class="num" data-label="Interés total">218.07</td><td class="num" data-label="Amortización total">2,899.97</td><td class="num" data-label="Total a pagar">3,118.04</td><td></td><td></td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+    <div class="alert alert--info mt-16"><i data-i="info"></i><div>Si pagas después de la fecha de vencimiento se cobrará <b>interés moratorio</b> (1.5 % efectiva mensual) por los días de atraso, como concepto separado. <i data-h="pg-mora"></i></div></div>  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>document.getElementById("rows").innerHTML = CPR.cronogramaRows("VCR-2026-0101");</script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

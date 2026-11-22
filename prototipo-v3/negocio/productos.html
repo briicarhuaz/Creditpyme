@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/catalogo.css">
+</head>
+<body data-role="negocio" data-page="productos" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Productos y servicios</span>
+        <h1>Catálogo</h1>
+        <p>Lo que tu negocio puede vender al crédito, con su precio para crédito y la modalidad permitida. Selecciona una fila para ver el detalle.</p>
+      </div>
+      <div class="page-head__actions"><button class="btn btn--primary" id="btn-nuevo" type="button"><i data-i="plus"></i>Nuevo producto o servicio</button></div>
+    </div>
+    <div class="cat-stats" id="stats" aria-live="polite"></div>
+
+    <section class="panel" aria-label="Listado del catálogo">
+      <div class="toolbar">
+        <div class="control control--sm control--search"><i data-i="search"></i><label class="sr-only" for="q">Buscar en el catálogo</label><input id="q" type="search" placeholder="Buscar por nombre, código, marca o proveedor"></div>
+        <div class="segmented" id="f-tipo" role="group" aria-label="Tipo"><button type="button" aria-pressed="true" data-value="">Todos</button><button type="button" aria-pressed="false" data-value="Producto">Productos</button><button type="button" aria-pressed="false" data-value="Servicio">Servicios</button></div>
+        <div class="control control--sm control--select"><label class="sr-only" for="f-mod">Modalidad</label><select id="f-mod"><option value="">Todas las modalidades</option><option>Pago único</option><option>Cuotas mensuales</option><option>Ambas</option></select></div>
+        <div class="control control--sm control--select"><label class="sr-only" for="f-est">Estado</label><select id="f-est"><option value="">Todos los estados</option><option>Activo</option><option>Inactivo</option></select></div>
+        <span class="toolbar__count" id="count"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th>Producto o servicio</th>
+            <th class="hide-lg">Código</th>
+            <th>Marca y unidad</th>
+            <th class="t-right">Al contado <i data-h="prd-contado"></i></th>
+            <th class="t-right"><span class="th-help">Para crédito <i data-h="prd-credito"></i></span></th>
+            <th><span class="th-help">Modalidad <i data-h="prd-modalidad"></i></span></th>
+            <th>Estado</th>
+            <th><span class="sr-only">Acciones</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty" hidden><div class="empty__ic"><i data-i="search"></i></div><b>No hay resultados</b><p>Prueba con otra búsqueda o cambia los filtros.</p><button class="btn btn--secondary btn--sm" id="limpiar" type="button" style="margin-top:14px">Limpiar filtros</button></div>
+    </section>
+  </main>
+
+  <!-- Panel lateral de detalle -->
+  <aside class="drawer" id="detalle" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="d-nombre">
+    <div class="drawer__head"><span class="eyebrow" id="d-codigo"></span><button class="icon-btn icon-btn--sm" data-close aria-label="Cerrar detalle"><i data-i="close"></i></button></div>
+    <div class="drawer__body">
+      <div class="detail__media"><img id="d-img" alt=""><div class="detail__badges" id="d-badges"></div></div>
+      <div class="detail__body">
+        <h2 id="d-nombre"></h2>
+        <p id="d-detalle"></p>
+        <div class="prices">
+          <div><span>Precio al contado <i data-h="prd-contado"></i></span><b id="d-contado"></b></div>
+          <div class="is-credit"><span>Precio para crédito <i data-h="prd-credito"></i></span><b id="d-credito"></b></div>
+        </div>
+        <dl class="attrs">
+          <div><dt>Tipo</dt><dd id="d-tipo"></dd></div>
+          <div><dt>Marca</dt><dd id="d-marca"></dd></div>
+          <div><dt>Unidad de venta</dt><dd id="d-unidad"></dd></div>
+          <div><dt>Modalidad permitida <i data-h="prd-modalidad"></i></dt><dd id="d-mod"></dd></div>
+          <div class="full"><dt>Proveedor</dt><dd id="d-prov"></dd></div>
+        </dl>
+        <div class="note" id="d-nota"><i data-i="info"></i><span></span></div>
+      </div>
+    </div>
+    <div class="drawer__foot"><button class="btn btn--primary" id="d-editar" type="button" style="flex:1"><i data-i="edit"></i>Editar</button><button class="btn btn--danger" id="d-baja" type="button"></button></div>
+  </aside>
+
+  <!-- Formulario de alta y edición -->
+  <div class="modal" id="form" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="f-titulo">
+    <form class="modal__box" id="f-prod" novalidate>
+      <div class="modal__head"><div><h2 id="f-titulo"></h2><p id="f-sub"></p></div><button class="icon-btn icon-btn--sm" type="button" data-close aria-label="Cerrar formulario"><i data-i="close"></i></button></div>
+      <div class="modal__body">
+        <div class="form-cols">
+          <div class="uploader">
+            <span class="field__label">Imagen <i data-h="prd-img"></i></span>
+            <label class="uploader__drop" for="p-img"><img id="p-prev" alt="" hidden><span class="uploader__empty" id="p-vacio"><i data-i="image"></i>Arrastra una imagen o haz clic para elegirla</span><input id="p-img" type="file" accept="image/png, image/jpeg, image/svg+xml" aria-label="Elegir imagen del producto o servicio"></label>
+            <small>JPG, PNG o SVG. Se muestra en el catálogo y en las ventas.</small>
+          </div>
+          <div class="form-grid">
+            <div class="field col-12"><span class="field__label">Tipo <i data-h="prd-tipo"></i></span><div class="segmented" id="p-tipo" role="group" aria-label="Tipo"><button type="button" aria-pressed="true" data-value="Producto">Producto</button><button type="button" aria-pressed="false" data-value="Servicio">Servicio</button></div></div>
+            <div class="field col-12" id="fl-desc"><label class="field__label" for="p-desc">Nombre o descripción <span class="req">*</span> <i data-h="prd-desc"></i></label><div class="control control--sm"><input id="p-desc" maxlength="150" placeholder="Ej.: Arroz extra añejo"></div><span class="field__error"><i data-i="alert"></i>Escribe el nombre del producto o servicio.</span></div>
+            <div class="field col-12"><label class="field__label" for="p-det">Descripción completa <i data-h="prd-detalle"></i></label><div class="control control--area"><textarea id="p-det" maxlength="300" placeholder="Presentación, contenido o alcance"></textarea></div></div>
+            <div class="field col-6"><label class="field__label" for="p-marca">Marca <i data-h="prd-marca"></i></label><div class="control control--sm"><input id="p-marca" maxlength="80" placeholder="Opcional"></div></div>
+            <div class="field col-6" id="fl-unidad"><label class="field__label" for="p-unidad">Unidad de venta <span class="req">*</span> <i data-h="prd-unidad"></i></label><div class="control control--sm"><input id="p-unidad" maxlength="40" placeholder="Ej.: Saco x 50 kg"></div><span class="field__error"><i data-i="alert"></i>Indica la unidad de venta.</span></div>
+            <div class="field col-12"><label class="field__label" for="p-prov">Proveedor <i data-h="prd-prov"></i></label><div class="control control--sm"><input id="p-prov" maxlength="100" placeholder="Opcional"></div></div>
+            <div class="field col-6"><label class="field__label" for="p-cont">Precio al contado <i data-h="prd-contado"></i></label><div class="control control--sm"><span class="control__addon">S/</span><input id="p-cont" inputmode="decimal" placeholder="0.00"></div></div>
+            <div class="field col-6" id="fl-cred"><label class="field__label" for="p-cred">Precio para crédito <span class="req">*</span> <i data-h="prd-credito"></i></label><div class="control control--sm"><span class="control__addon">S/</span><input id="p-cred" inputmode="decimal" placeholder="0.00"></div><span class="field__error"><i data-i="alert"></i>Ingresa un importe mayor que cero.</span></div>
+            <div class="field col-12"><span class="field__label">Modalidad de venta al crédito <i data-h="prd-modalidad"></i></span><div class="segmented" id="p-mod" role="group" aria-label="Modalidad permitida"><button type="button" aria-pressed="false" data-value="Pago único">Pago único</button><button type="button" aria-pressed="false" data-value="Cuotas mensuales">Cuotas mensuales</button><button type="button" aria-pressed="true" data-value="Ambas">Ambas</button></div></div>
+            <div class="field col-12"><span class="field__label">Estado <i data-h="prd-estado"></i></span><div class="segmented" id="p-est" role="group" aria-label="Estado"><button type="button" aria-pressed="true" data-value="Activo">Activo</button><button type="button" aria-pressed="false" data-value="Inactivo">Inactivo</button></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>Cancelar</button><button class="btn btn--primary" type="submit" id="f-guardar"><i data-i="check"></i><span>Guardar</span></button></div>
+    </form>
+  </div>
+
+  <!-- Confirmación de baja -->
+  <div class="modal" id="confirmar" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="c-titulo">
+    <div class="modal__box" style="width:min(460px,100%)">
+      <div class="modal__head"><div><h2 id="c-titulo"></h2><p id="c-texto"></p></div></div>
+      <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>Cancelar</button><button class="btn btn--danger" type="button" id="c-ok"></button></div>
+    </div>
+  </div>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      var filtro = { q: "", tipo: "", mod: "", est: "" }, sel = null, editando = null, imgNueva = null;
+      var img = function (p) { return p.imgData || "../assets/productos/" + (p.img || "leche") + ".svg"; };
+      var porId = function (id) { return D.productos.find(function (p) { return p.id === id; }); };
+
+      function stats() {
+        var act = D.productos.filter(function (p) { return p.estado === "Activo"; }).length, srv = D.productos.filter(function (p) { return p.tipo === "Servicio"; }).length;
+        $("stats").innerHTML = "<span><b>" + D.productos.length + "</b>ítems</span><span><b>" + (D.productos.length - srv) + "</b>productos</span><span><b>" + srv + "</b>" + (srv === 1 ? "servicio" : "servicios") + "</span><span><b>" + act + "</b>activos para la venta</span>";
+      }
+      function draw() {
+        var q = filtro.q.toLowerCase();
+        var list = D.productos.filter(function (p) {
+          return (!filtro.tipo || p.tipo === filtro.tipo) && (!filtro.mod || p.modalidad === filtro.mod) && (!filtro.est || p.estado === filtro.est) &&
+            (!q || [p.desc, p.id, p.marca, p.proveedor, p.detalle].join(" ").toLowerCase().indexOf(q) > -1);
+        });
+        $("count").textContent = list.length + " de " + D.productos.length;
+        $("empty").hidden = list.length > 0;
+        $("rows").innerHTML = list.map(function (p) {
+          var on = p.estado === "Activo";
+          return '<tr data-id="' + p.id + '" tabindex="0" class="' + (on ? "" : "is-off") + (sel === p.id ? " is-selected" : "") + '" aria-label="' + CP.esc(p.desc) + ', ver detalle">' +
+            '<td class="c-prod"><div class="prod"><span class="thumb"><img src="' + img(p) + '" alt="" loading="lazy"></span><div class="prod__text"><div class="prod__kind">' + CP.icon(p.tipo === "Servicio" ? "truck" : "box") + p.tipo + '</div><div class="prod__name">' + CP.esc(p.desc) + '</div><div class="prod__desc">' + CP.esc(p.detalle) + "</div></div></div></td>" +
+            '<td class="hide-lg c-hide"><span class="code">' + p.id + "</span></td>" +
+            '<td class="cell-2 c-hide"><b>' + (p.marca !== "—" ? CP.esc(p.marca) : "Sin marca") + "</b><small>" + CP.esc(p.unidad) + "</small></td>" +
+            '<td class="price c-cont">' + CP.money(p.contado) + "</td>" +
+            '<td class="price price--credit c-cred">' + CP.money(p.credito) + "</td>" +
+            '<td class="c-mod"><span class="pill">' + p.modalidad + '</span><span class="show-m">' + CP.badge(p.estado) + "</span></td>" +
+            '<td class="c-est">' + CP.badge(p.estado) + "</td>" +
+            '<td class="c-act"><div class="row-actions"><button type="button" class="icon-btn icon-btn--sm" data-edit="' + p.id + '" aria-label="Editar ' + CP.esc(p.desc) + '" title="Editar">' + CP.icon("edit") + "</button>" +
+              '<button type="button" class="icon-btn icon-btn--sm' + (on ? " icon-btn--danger" : "") + '" data-baja="' + p.id + '" aria-label="' + (on ? "Dar de baja " : "Reactivar ") + CP.esc(p.desc) + '" title="' + (on ? "Dar de baja" : "Reactivar") + '">' + CP.icon(on ? "ban" : "refresh") + "</button></div></td></tr>";
+        }).join("");
+        stats();
+      }
+
+      function abrirDetalle(id) {
+        var p = porId(id); sel = id; draw();
+        $("d-codigo").textContent = p.id + " · " + p.tipo;
+        $("d-img").src = img(p); $("d-img").alt = "Imagen de " + p.desc;
+        $("d-badges").innerHTML = CP.badge(p.estado) + '<span class="pill">' + p.modalidad + "</span>";
+        $("d-nombre").textContent = p.desc; $("d-detalle").textContent = p.detalle || "Sin descripción adicional.";
+        $("d-contado").textContent = CP.money(p.contado); $("d-credito").textContent = CP.money(p.credito);
+        $("d-tipo").textContent = p.tipo; $("d-marca").textContent = p.marca !== "—" ? p.marca : "Sin marca"; $("d-unidad").textContent = p.unidad;
+        $("d-mod").textContent = p.modalidad; $("d-prov").textContent = p.proveedor || "No corresponde";
+        $("d-nota").querySelector("span").textContent = p.estado === "Activo"
+          ? "Disponible para nuevas ventas al crédito. El monto de la venta se calcula con el precio para crédito."
+          : "Dado de baja: no puede agregarse a nuevas ventas. Las operaciones ya registradas no cambian.";
+        var on = p.estado === "Activo";
+        $("d-baja").innerHTML = CP.icon(on ? "ban" : "refresh") + (on ? "Dar de baja" : "Reactivar");
+        $("d-baja").className = "btn " + (on ? "btn--danger" : "btn--secondary");
+        if (!$("detalle").classList.contains("is-open")) CP.open("#detalle");
+      }
+
+      function setSeg(id, v) { document.querySelectorAll("#" + id + " button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-value") === v)); }); }
+      function getSeg(id) { var b = document.querySelector("#" + id + ' button[aria-pressed="true"]'); return b ? b.getAttribute("data-value") : ""; }
+      function abrirForm(p) {
+        editando = p ? p.id : null; imgNueva = null;
+        $("f-titulo").textContent = p ? "Editar producto o servicio" : "Nuevo producto o servicio";
+        $("f-sub").textContent = p ? p.id + " · los cambios se aplican al catálogo" : "Completa los datos que verá el negocio al registrar ventas al crédito";
+        $("f-guardar").querySelector("span").textContent = p ? "Guardar cambios" : "Agregar al catálogo";
+        $("p-desc").value = p ? p.desc : ""; $("p-det").value = p ? p.detalle : ""; $("p-marca").value = p && p.marca !== "—" ? p.marca : "";
+        $("p-unidad").value = p ? p.unidad : ""; $("p-prov").value = p ? p.proveedor : "";
+        $("p-cont").value = p ? p.contado.toFixed(2) : ""; $("p-cred").value = p ? p.credito.toFixed(2) : "";
+        setSeg("p-tipo", p ? p.tipo : "Producto"); setSeg("p-mod", p ? p.modalidad : "Ambas"); setSeg("p-est", p ? p.estado : "Activo");
+        $("p-prev").hidden = !p; $("p-vacio").hidden = !!p; if (p) $("p-prev").src = img(p);
+        ["fl-desc", "fl-unidad", "fl-cred"].forEach(function (f) { $(f).classList.remove("has-error"); });
+        CP.open("#form");
+      }
+      $("p-img").addEventListener("change", function () {
+        var f = this.files && this.files[0]; if (!f) return;
+        var r = new FileReader(); r.onload = function () { imgNueva = r.result; $("p-prev").src = imgNueva; $("p-prev").hidden = false; $("p-vacio").hidden = true; }; r.readAsDataURL(f);
+      });
+      $("f-prod").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var desc = $("p-desc").value.trim(), uni = $("p-unidad").value.trim(), cred = parseFloat($("p-cred").value.replace(",", "."));
+        var ok = { "fl-desc": !!desc, "fl-unidad": !!uni, "fl-cred": cred > 0 };
+        Object.keys(ok).forEach(function (k) { $(k).classList.toggle("has-error", !ok[k]); });
+        var primero = Object.keys(ok).find(function (k) { return !ok[k]; });
+        if (primero) { $(primero).querySelector("input").focus(); return; }
+        var datos = { desc: desc, detalle: $("p-det").value.trim(), marca: $("p-marca").value.trim() || "—", unidad: uni, proveedor: $("p-prov").value.trim(),
+          contado: parseFloat($("p-cont").value.replace(",", ".")) || cred, credito: cred, tipo: getSeg("p-tipo"), modalidad: getSeg("p-mod"), estado: getSeg("p-est") };
+        if (imgNueva) datos.imgData = imgNueva;
+        if (editando) { Object.assign(porId(editando), datos); CP.close($("form")); abrirDetalle(editando); CP.toast("Cambios aplicados en el catálogo."); }
+        else {
+          var n = D.productos.filter(function (p) { return p.tipo === datos.tipo; }).length + 1;
+          datos.id = (datos.tipo === "Servicio" ? "SRV-" : "PRD-") + String(n).padStart(2, "0"); datos.img = "sin-imagen";
+          D.productos.push(datos); CP.close($("form")); draw(); CP.toast("«" + CP.esc(desc) + "» se agregó al catálogo.");
+        }
+      });
+
+      var bajaId = null;
+      function pedirBaja(id) {
+        var p = porId(id), on = p.estado === "Activo"; bajaId = id;
+        $("c-titulo").textContent = on ? "¿Dar de baja este ítem?" : "¿Reactivar este ítem?";
+        $("c-texto").textContent = on ? "«" + p.desc + "» ya no podrá agregarse a nuevas ventas al crédito. Las operaciones registradas no cambian." : "«" + p.desc + "» volverá a estar disponible para nuevas ventas al crédito.";
+        $("c-ok").textContent = on ? "Dar de baja" : "Reactivar"; $("c-ok").className = "btn " + (on ? "btn--danger" : "btn--primary");
+        CP.open("#confirmar");
+      }
+      $("c-ok").addEventListener("click", function () {
+        var p = porId(bajaId), on = p.estado === "Activo"; p.estado = on ? "Inactivo" : "Activo";
+        CP.close($("confirmar")); draw(); if ($("detalle").classList.contains("is-open") && sel === bajaId) abrirDetalle(bajaId);
+        CP.toast(on ? "«" + CP.esc(p.desc) + "» quedó dado de baja." : "«" + CP.esc(p.desc) + "» está activo otra vez.");
+      });
+
+      $("rows").addEventListener("click", function (e) {
+        var ed = e.target.closest("[data-edit]"), bj = e.target.closest("[data-baja]");
+        if (ed) { e.stopPropagation(); abrirForm(porId(ed.getAttribute("data-edit"))); return; }
+        if (bj) { e.stopPropagation(); pedirBaja(bj.getAttribute("data-baja")); return; }
+        var tr = e.target.closest("tr[data-id]"); if (tr) abrirDetalle(tr.getAttribute("data-id"));
+      });
+      $("rows").addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr[data-id]")) { e.preventDefault(); abrirDetalle(e.target.getAttribute("data-id")); } });
+      $("d-editar").addEventListener("click", function () { abrirForm(porId(sel)); });
+      $("d-baja").addEventListener("click", function () { pedirBaja(sel); });
+      $("btn-nuevo").addEventListener("click", function () { abrirForm(null); });
+      $("q").addEventListener("input", function () { filtro.q = this.value.trim(); draw(); });
+      $("f-tipo").addEventListener("change", function (e) { filtro.tipo = e.detail; draw(); });
+      $("f-mod").addEventListener("change", function () { filtro.mod = this.value; draw(); });
+      $("f-est").addEventListener("change", function () { filtro.est = this.value; draw(); });
+      $("limpiar").addEventListener("click", function () { filtro = { q: "", tipo: "", mod: "", est: "" }; $("q").value = ""; $("f-mod").value = ""; $("f-est").value = ""; setSeg("f-tipo", ""); draw(); });
+      draw();
+      var qs = new URLSearchParams(location.search);
+      if (qs.get("detalle")) window.addEventListener("load", function () { abrirDetalle(qs.get("detalle")); });
+      if (qs.get("form")) window.addEventListener("load", function () { abrirForm(qs.get("form") === "nuevo" ? null : porId(qs.get("form"))); if (qs.get("errores")) $("f-prod").dispatchEvent(new Event("submit")); });
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

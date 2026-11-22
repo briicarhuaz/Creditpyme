@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Negocios afiliados · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="plataforma" data-page="negocios" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Negocios</h1>
+        <p>Alta y baja de establecimientos, su administrador y el estado de acceso a CreditPyme.</p>
+      </div>
+      <div class="page-head__actions"><button class="btn btn--primary" data-open="#drawer-neg"><i data-i="plus"></i>Afiliar negocio</button></div>
+    </div>
+
+    <section class="card card--flush">
+      <div class="table-toolbar">
+        <label class="search"><span class="sr-only">Buscar negocio</span><i data-i="search"></i><input class="input" type="search" placeholder="Buscar por nombre, RUC o rubro" data-filter="#tb-neg"></label>
+        <select class="select" id="f-est" aria-label="Filtrar por estado"><option value="">Todos los estados</option><option>Activo</option><option>Inactivo</option></select>
+        <span class="subtle" style="margin-left:auto" id="conteo"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead><tr><th>Negocio</th><th><span class="th-help">RUC <i data-h="neg-ruc"></i></span></th><th>Rubro</th><th>Administrador</th><th class="num">Clientes</th><th>Alta</th><th><span class="th-help">Estado <i data-h="neg-estado"></i></span></th><th><span class="sr-only">Acciones</span></th></tr></thead>
+          <tbody id="tb-neg"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <aside class="drawer" id="drawer-neg" aria-hidden="true" role="dialog" aria-labelledby="dn-title">
+    <div class="drawer__head">
+      <div><h2 id="dn-title">Afiliar negocio</h2><p class="subtle">Se crea el negocio y el usuario de su administrador.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><i data-i="close"></i></button>
+    </div>
+    <div class="drawer__body">
+      <div class="form-section">
+        <div class="form-section__head"><h3>Datos del negocio</h3></div>
+        <div class="form-grid">
+          <div class="field col-12"><label class="field__label" for="n-nom">Nombre del negocio <span class="req">*</span> <i data-h="neg-nombre"></i></label><input class="input" id="n-nom" maxlength="100"></div>
+          <div class="field col-6"><label class="field__label" for="n-ruc">RUC <span class="req">*</span> <i data-h="neg-ruc"></i></label><input class="input" id="n-ruc" maxlength="11" inputmode="numeric" placeholder="11 dígitos"></div>
+          <div class="field col-6"><label class="field__label" for="n-rubro">Rubro <span class="req">*</span> <i data-h="neg-rubro"></i></label><input class="input" id="n-rubro" maxlength="80"></div>
+          <div class="field col-12"><label class="field__label" for="n-rep">Representante <span class="req">*</span> <i data-h="neg-rep"></i></label><input class="input" id="n-rep" maxlength="100"></div>
+          <div class="field col-12"><span class="field__label">Estado <i data-h="neg-estado"></i></span><div class="segmented" role="group" aria-label="Estado del negocio"><button type="button" aria-pressed="true" data-value="Activo">Activo</button><button type="button" aria-pressed="false" data-value="Inactivo">Inactivo</button></div></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section__head"><h3>Usuario administrador del negocio</h3></div>
+        <div class="form-grid">
+          <div class="field col-12"><label class="field__label" for="n-mail">Correo electrónico <span class="req">*</span> <i data-h="usr-correo"></i></label><input class="input" id="n-mail" type="email" placeholder="nombre@dominio.pe"></div>
+          <div class="field col-6"><label class="field__label" for="n-pass">Contraseña temporal <span class="req">*</span> <i data-h="usr-clave"></i></label><input class="input" id="n-pass" type="password"></div>
+          <div class="field col-6"><label class="field__label" for="n-perfil">Perfil <i data-h="usr-perfil"></i></label><input class="input" id="n-perfil" value="Administrador del negocio" readonly></div>
+        </div>
+      </div>
+    </div>
+    <div class="drawer__foot">
+      <button class="btn btn--secondary" data-close>Cancelar</button>
+      <button class="btn btn--primary" data-toast="Negocio afiliado. Se envió el acceso a su administrador." data-close-after><i data-i="check"></i>Afiliar negocio</button>
+    </div>
+  </aside>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      function draw() {
+        var est = $("f-est").value, list = D.negocios.filter(function (n) { return !est || n.estado === est; });
+        $("conteo").textContent = list.length + " de " + D.negocios.length + " negocios";
+        $("tb-neg").innerHTML = list.map(function (n) {
+          var activo = n.estado === "Activo";
+          return '<tr' + (activo ? "" : ' class="is-muted"') + '><td class="td-main" data-label="Negocio"><div class="prod-cell"><span class="prod-thumb' + (activo ? "" : " prod-thumb--off") + '">' + CPR.iniciales(n.nombre) + '</span><div><div class="cell-main">' + CP.esc(n.nombre) + '</div><div class="cell-sub">' + n.id + " · " + CP.esc(n.representante) + "</div></div></div></td>" +
+            '<td data-label="RUC"><span class="mono">' + n.ruc + '</span></td><td class="hide-md" data-label="Rubro">' + CP.esc(n.rubro) + '</td><td data-label="Administrador">' + n.admin + "</td>" +
+            '<td class="num" data-label="Clientes">' + n.clientes + '</td><td class="hide-md" data-label="Alta">' + n.alta + '</td><td data-label="Estado">' + CP.badge(n.estado) + "</td>" +
+            '<td class="td-actions"><div class="actions"><button class="btn btn--ghost btn--sm' + (activo ? '" style="color:var(--bad)' : "") + '" data-toast="' + (activo ? "Acceso del negocio suspendido." : "Acceso del negocio reactivado.") + '">' + (activo ? "Dar de baja" : "Reactivar") + '</button><button class="icon-btn" data-open="#drawer-neg" aria-label="Editar ' + CP.esc(n.nombre) + '">' + CP.icon("edit") + "</button></div></td></tr>";
+        }).join("");
+      }
+      $("f-est").addEventListener("change", draw);
+      draw();
+      if (new URLSearchParams(location.search).get("nuevo")) window.addEventListener("load", function () { CP.openDrawer("#drawer-neg"); });
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

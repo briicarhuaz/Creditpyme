@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cuenta corriente · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="negocio" data-page="cuenta-corriente" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / Cobranza / Cuenta corriente</div>
+        <h1>Cuenta corriente del cliente</h1>
+        <p>Movimientos en orden cronológico: capital de las ventas, intereses compensatorios, intereses moratorios y pagos.</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="btn btn--secondary" href="estado-cuenta.html"><i data-i="file"></i>Listado de pago</a>
+        <a class="btn btn--primary" href="pagos.html"><i data-i="pago"></i>Registrar pago</a>
+      </div>
+    </div>
+
+    <div class="grid grid-4 grid-4--lead">
+      <div class="card kpi" style="justify-content:center">
+        <label class="field__label" for="cli">Cliente <i data-h="cta-cliente"></i></label>
+        <select class="select" id="cli"></select>
+        <div class="kpi__meta" id="cli-meta"></div>
+      </div>
+      <div class="card kpi"><div class="kpi__label">Total cargos <i data-h="cta-cargos"></i></div><div class="kpi__value" id="k-cargos"></div><div class="kpi__meta">Ventas, intereses y mora del período</div></div>
+      <div class="card kpi"><div class="kpi__label">Total abonos <i data-h="cta-abonos"></i></div><div class="kpi__value" id="k-abonos"></div><div class="kpi__meta">Pagos aplicados</div></div>
+      <div class="card kpi card--dark"><div class="kpi__label" style="color:#a9bab6">Saldo pendiente <i data-h="cta-saldo"></i></div><div class="kpi__value" id="k-saldo" style="color:#fff"></div><div class="kpi__meta" id="k-saldo-meta" style="color:#93a4a0"></div></div>
+    </div>
+
+    <section class="card card--flush mt-16">
+      <div class="card__head" style="padding-bottom:12px">
+        <div><h2 id="mov-title">Movimientos</h2><div class="subtle">Ordenados por fecha · montos en S/</div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead><tr>
+            <th>Fecha</th><th>Comprobante</th><th>Concepto</th>
+            <th class="num">Capital</th><th class="num">Interés comp.</th><th class="num">Mora</th>
+            <th class="num">Cargo (+)</th><th class="num">Abono (−)</th><th class="num">Saldo</th>
+          </tr></thead>
+          <tbody id="movs"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      // [fecha, comprobante, concepto, capital, interés, mora, abono]  (valores de los casos de prueba)
+      var MOV = {
+        "CLI-001": [["05/09/2026", "VCR-2026-0101", "Venta al crédito · 6 cuotas · ciclo setiembre", 2840, 0, 0, 0],
+                    ["05/10/2026", "VCR-2026-0101", "Interés de gracia capitalizado (30 días)", 0, 59.97, 0, 0]],
+        "CLI-002": [["01/09/2026", "—", "Saldo de operaciones anteriores", 828, 0, 0, 0],
+                    ["12/09/2026", "VCR-2026-0102", "Venta al crédito · pago único · ciclo setiembre", 1500, 0, 0, 0],
+                    ["05/10/2026", "VCR-2026-0102", "Interés compensatorio (23 días de financiamiento)", 0, 20.76, 0, 0],
+                    ["15/10/2026", "VCR-2026-0102", "Interés moratorio (10 días de atraso)", 0, 0, 7.57, 0],
+                    ["15/10/2026", "PAG-2026-0031", "Pago recibido · imputado a mora, interés y capital", 0, 0, 0, 1528.33]],
+        "CLI-003": [["01/09/2026", "—", "Saldo de operaciones anteriores", 500, 0, 0, 0],
+                    ["10/09/2026", "VCR-2026-0103", "Venta al crédito · 4 cuotas · ciclo setiembre", 2000, 0, 0, 0],
+                    ["05/10/2026", "VCR-2026-0103", "Interés de gracia capitalizado (25 días)", 0, 33.28, 0, 0]],
+        "CLI-004": [["01/09/2026", "—", "Saldo de operaciones anteriores", 500, 0, 0, 0],
+                    ["02/10/2026", "VCR-2026-0104", "Venta al crédito · 3 cuotas · ciclo octubre", 1200, 0, 0, 0]],
+        "CLI-005": [["01/09/2026", "—", "Saldo de operaciones anteriores", 2500, 0, 0, 0],
+                    ["02/10/2026", "SOL-2026-0105", "Solicitud rechazada por exceder el crédito disponible · sin cargo", 0, 0, 0, 0]],
+        "CLI-006": []
+      };
+      var sel = new URLSearchParams(location.search).get("cliente");
+      if (!MOV[sel]) sel = "CLI-002";
+      $("cli").innerHTML = CPR.clienteOptions(sel, false);
+      function f(v) { return v ? CP.money(v, false) : '<span class="muted">—</span>'; }
+      function show(id) {
+        var c = CPR.cliente(id), saldo = 0, cargos = 0, abonos = 0;
+        $("cli-meta").innerHTML = "Línea " + CP.money(c.cond.limite) + " · " + c.situacion;
+        $("mov-title").textContent = "Movimientos · " + c.nombre;
+        var rows = MOV[id].map(function (m) {
+          var cargo = m[3] + m[4] + m[5], inicial = m[1] === "—";
+          saldo += cargo - m[6];
+          if (!inicial) { cargos += cargo; } abonos += m[6];
+          var muted = !cargo && !m[6];
+          return "<tr" + (muted ? ' class="is-muted"' : "") + '><td class="td-main" data-label="Fecha"><b>' + m[0] + '</b><span class="show-sm"> · ' + CP.esc(m[2]) + "</span></td>" +
+            '<td data-label="Comprobante"><span class="mono">' + m[1] + "</span></td>" +
+            '<td data-label="Concepto" class="hide-sm">' + CP.esc(m[2]) + "</td>" +
+            '<td class="num" data-label="Capital">' + f(m[3]) + '</td><td class="num" data-label="Interés comp.">' + f(m[4]) + '</td><td class="num" data-label="Mora">' + (m[5] ? '<span style="color:var(--bad-fg);font-weight:600">' + CP.money(m[5], false) + "</span>" : f(0)) + "</td>" +
+            '<td class="num" data-label="Cargo (+)">' + f(cargo) + '</td><td class="num" data-label="Abono (−)">' + (m[6] ? '<span style="color:var(--ok-fg);font-weight:600">' + CP.money(m[6], false) + "</span>" : f(0)) + "</td>" +
+            '<td class="num" data-label="Saldo"><b>' + CP.money(saldo, false) + "</b></td></tr>";
+        });
+        $("movs").innerHTML = rows.length ? rows.join("") : '<tr><td colspan="9" style="text-align:center;padding:28px" class="muted">Este cliente no registra movimientos.</td></tr>';
+        $("k-cargos").innerHTML = "<small>S/</small>" + CP.money(cargos, false);
+        $("k-abonos").innerHTML = "<small>S/</small>" + CP.money(abonos, false);
+        $("k-saldo").innerHTML = '<small style="color:#a9bab6">S/</small>' + CP.money(saldo, false);
+        $("k-saldo-meta").textContent = "Al " + CP_DATA.fechaSistema + (MOV[id].some(function (m) { return m[1] === "—"; }) ? " · incluye saldo anterior" : "");
+      }
+      $("cli").addEventListener("change", function () { show(this.value); });
+      show(sel);
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

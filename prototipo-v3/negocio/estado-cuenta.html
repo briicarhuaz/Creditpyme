@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Listado de pago del ciclo · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+  <style>
+    .stmt-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .table tbody tr.is-sel td { background: rgba(52, 211, 153, .08); }
+    .table tbody tr.is-sel td:first-child { box-shadow: inset 3px 0 0 var(--emerald-500); }
+    .table tbody tr[data-cli] { cursor: pointer; }
+    @media (max-width: 760px) { .stmt-head { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body data-role="negocio" data-page="estado-cuenta" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / Reportes / Listado de pago</div>
+        <h1>Listado de pago del ciclo</h1>
+        <p>Se genera en la fecha de corte: compras en orden cronológico, intereses del ciclo y, si hubo atraso, el interés moratorio como concepto separado.</p>
+      </div>
+      <div class="page-head__actions">
+        <div class="segmented" id="ciclo" role="group" aria-label="Ciclo">
+          <button type="button" aria-pressed="true" data-value="set">Setiembre 2026 · cerrado</button>
+          <button type="button" aria-pressed="false" data-value="oct">Octubre 2026 · en curso</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card__body">
+        <div class="stmt-head">
+          <div class="kv" style="display:block"><div><dt>Ciclo <i data-h="ec-ciclo"></i></dt><dd id="h-ciclo"></dd></div></div>
+          <div class="kv" style="display:block"><div><dt>Fecha y hora de corte <i data-h="ec-corte"></i></dt><dd id="h-corte"></dd></div></div>
+          <div class="kv" style="display:block"><div class="kv--accent"><dt>Fecha de pago <i data-h="ec-pago"></i></dt><dd id="h-pago"></dd></div></div>
+        </div>
+        <div id="h-aviso" class="mt-16"></div>
+      </div>
+    </section>
+
+    <div class="grid grid-main mt-16">
+      <section class="card card--flush">
+        <div class="card__head" style="padding-bottom:12px"><div><h2>Resumen por cliente</h2><div class="subtle">Selecciona un cliente para ver su listado</div></div></div>
+        <div class="table-wrap">
+          <table class="table table--stack">
+            <thead><tr><th>Cliente</th><th class="num">Capital</th><th class="num">Interés comp.</th><th class="num">Mora</th><th class="num">Total exigible</th><th>Estado</th></tr></thead>
+            <tbody id="resumen"></tbody>
+            <tfoot><tr><td>Total del ciclo</td><td></td><td></td><td></td><td class="num" id="t-total"></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <div><h2 id="d-nombre"></h2><div class="subtle" id="d-sub"></div></div>
+          <button class="btn btn--secondary btn--sm" data-toast="Preparando el listado de pago en PDF…"><i data-i="download"></i>PDF</button>
+        </div>
+        <div class="card__body">
+          <ul class="activity" id="d-items"></ul>
+          <div class="divider" style="margin:12px 0"></div>
+          <div class="row row--between" style="font-weight:700"><span>Total a pagar</span><span class="num" id="d-total"></span></div>
+          <p class="subtle mt-8" id="d-nota"></p>
+        </div>
+      </section>
+    </div>  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      // Listados por ciclo (valores de referencia). item: [fecha, texto, capital, interés, mora, tipo]
+      var CICLOS = {
+        set: { nombre: "Setiembre 2026", corte: "30/09/2026 · 23:59", pago: "05/10/2026",
+          aviso: '<div class="alert alert--info">' + CP.icon("info") + "<div><strong>Ciclo cerrado.</strong> Incluye las compras registradas hasta el 30/09/2026 a las 23:59. Las compras en cuotas con gracia vencen en ciclos posteriores.</div></div>",
+          clientes: [
+            { id: "CLI-002", estado: "Cancelada", items: [["12/09/2026 16:40", "VCR-2026-0102 · compra al crédito, pago único", 1500, 0, 0, "venta"], ["05/10/2026", "Interés compensatorio · 23 días de financiamiento", 0, 20.76, 0, "pago"]],
+              nota: "Pagado el 15/10/2026 con 10 días de atraso: interés moratorio S/ 7.57 cobrado como concepto separado (no forma parte del exigible del ciclo)." },
+            { id: "CLI-001", estado: "En gracia", items: [["05/09/2026 10:15", "VCR-2026-0101 · compra al crédito, 6 cuotas (S/ 2,840.00 financiados)", 0, 0, 0, "venta"]],
+              nota: "Gracia total de 30 días hasta el 05/10/2026; el interés se capitaliza. La cuota 1 vence el 05/11/2026 (ciclo octubre)." },
+            { id: "CLI-003", estado: "En gracia", items: [["10/09/2026 11:05", "VCR-2026-0103 · compra al crédito, 4 cuotas (S/ 2,000.00 financiados)", 0, 0, 0, "venta"]],
+              nota: "Gracia total de 25 días hasta el 05/10/2026. La cuota 1 vence el 05/11/2026." }
+          ] },
+        oct: { nombre: "Octubre 2026", corte: "30/10/2026 · 23:59", pago: "05/11/2026",
+          aviso: '<div class="alert alert--warn">' + CP.icon("clock") + "<div><strong>Ciclo en curso.</strong> Vista previa al " + CP_DATA.fechaSistema + "; el listado definitivo se genera en el corte del 30/10/2026 a las 23:59.</div></div>",
+          clientes: [
+            { id: "CLI-001", estado: "Por vencer", items: [["05/11/2026", "VCR-2026-0101 · cuota 1 de 6", 458.43, 61.24, 0, "pago"]], nota: "Cuota del cronograma francés (caso TEA-01)." },
+            { id: "CLI-003", estado: "Por vencer", items: [["05/11/2026", "VCR-2026-0103 · cuota 1 de 4", 493.32, 40.67, 0, "pago"]], nota: "Cuota del cronograma francés con TNA capitalizable mensualmente (caso TN-01)." },
+            { id: "CLI-004", estado: "En gracia", items: [["02/10/2026 09:30", "VCR-2026-0104 · compra al crédito, 3 cuotas (S/ 1,200.00 financiados)", 0, 0, 0, "venta"]], nota: "Gracia total de 33 días hasta el 05/11/2026. La cuota 1 vence el 05/12/2026." }
+          ] }
+      };
+      var actual = "set", selCli = null;
+      function tot(c) { return c.items.reduce(function (a, i) { return a + i[2] + i[3] + i[4]; }, 0); }
+      function sum(c, k) { return c.items.reduce(function (a, i) { return a + i[k]; }, 0); }
+      function detalle(c) {
+        var cl = CPR.cliente(c.id);
+        $("d-nombre").textContent = cl.nombre;
+        $("d-sub").textContent = "DNI " + cl.doc + " · ciclo " + CICLOS[actual].nombre.toLowerCase();
+        $("d-items").innerHTML = c.items.map(function (i) {
+          var monto = i[2] + i[3] + i[4];
+          return '<li><span class="activity__icon activity__icon--' + (i[5] === "venta" ? "info" : "ok") + '">' + CP.icon(i[5] === "venta" ? "cart" : "calendar") + '</span><div class="activity__text"><b>' + CP.esc(i[1]) + '</b><div class="activity__time">' + i[0] +
+            (i[2] && i[3] ? " · capital " + CP.money(i[2]) + " + interés " + CP.money(i[3]) : "") + '</div></div><span class="num" style="font-weight:650">' + (monto ? CP.money(monto) : "—") + "</span></li>";
+        }).join("");
+        $("d-total").textContent = CP.money(tot(c));
+        $("d-nota").textContent = c.nota;
+        document.querySelectorAll("#resumen tr").forEach(function (tr) { tr.classList.toggle("is-sel", tr.getAttribute("data-cli") === c.id); });
+      }
+      function show(k) {
+        actual = k; var C = CICLOS[k];
+        document.querySelectorAll("#ciclo button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-value") === k)); });
+        $("h-ciclo").textContent = C.nombre; $("h-corte").textContent = C.corte; $("h-pago").textContent = C.pago; $("h-aviso").innerHTML = C.aviso;
+        $("resumen").innerHTML = C.clientes.map(function (c) {
+          var cl = CPR.cliente(c.id);
+          return '<tr data-cli="' + c.id + '"><td class="td-main" data-label="Cliente">' + CPR.personCell(cl.nombre, c.items.length + (c.items.length > 1 ? " conceptos" : " concepto")) + "</td>" +
+            '<td class="num" data-label="Capital">' + CP.money(sum(c, 2), false) + '</td><td class="num" data-label="Interés comp.">' + CP.money(sum(c, 3), false) + '</td><td class="num" data-label="Mora">' + CP.money(sum(c, 4), false) + "</td>" +
+            '<td class="num" data-label="Total exigible"><b>' + CP.money(tot(c), false) + '</b></td><td data-label="Estado">' + CP.badge(c.estado) + "</td></tr>";
+        }).join("");
+        $("t-total").textContent = CP.money(C.clientes.reduce(function (a, c) { return a + tot(c); }, 0));
+        $("t-total").setAttribute("data-label", "Total del ciclo");
+        detalle(C.clientes[0]);
+      }
+      $("resumen").addEventListener("click", function (e) {
+        var tr = e.target.closest("tr[data-cli]"); if (!tr) return;
+        detalle(CICLOS[actual].clientes.find(function (c) { return c.id === tr.getAttribute("data-cli"); }));
+      });
+      $("ciclo").addEventListener("change", function (e) { show(e.detail); });
+      show(new URLSearchParams(location.search).get("ciclo") === "oct" ? "oct" : "set");
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

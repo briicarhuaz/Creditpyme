@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · CreditPyme</title>
+  <meta name="description" content="CreditPyme — gestión de créditos y cuentas corrientes para pequeños negocios.">
+  <link rel="icon" href="assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/login.css">
+</head>
+<body>
+  <main class="login">
+    <section class="login__art" aria-label="Presentación de CreditPyme">
+      <a class="brand" href="index.html" data-marca aria-label="CreditPyme"></a>
+      <div class="login__pitch">
+        <h1>El crédito de tu negocio, <span>claro y bajo control.</span></h1>
+        <p>Vende al crédito con límites por cliente, cronogramas de cuotas y cobros a tiempo. Tus clientes consultan su deuda y sus vencimientos cuando quieran.</p>
+      </div>
+      <div class="login__figure"><img src="assets/ilustracion-login.svg" alt="Ilustración: una bodega conectada a su línea de crédito, su calendario de pagos y sus cobros del mes" width="680" height="600"></div>
+      <div class="login__facts">
+        <div><i data-i="shield"></i>Límite de crédito validado en cada venta</div>
+        <div><i data-i="calendar"></i>Fechas de corte y pago por cliente</div>
+        <div><i data-i="report"></i>Listado de pago en cada corte</div>
+      </div>
+    </section>
+
+    <section class="login__side">
+      <div class="login__card">
+        <div id="panel-login">
+          <h2>Bienvenido de nuevo</h2>
+          <p>Ingresa con tu cuenta. Verás las funciones que corresponden a tu perfil.</p>
+          <form class="login__form" id="f-login" novalidate>
+            <div class="alert-bad" id="err-cuenta" role="alert"><i data-i="alert"></i><div><b>No pudimos iniciar sesión.</b> El correo o la contraseña no coinciden con una cuenta activa.</div></div>
+            <div class="field" id="fl-correo">
+              <label class="field__label" for="correo">Correo electrónico <i data-h="login-correo"></i></label>
+              <div class="control"><i data-i="mail"></i><input id="correo" type="email" autocomplete="username" placeholder="nombre@negocio.pe" aria-describedby="e-correo"></div>
+              <span class="field__error" id="e-correo"><i data-i="alert"></i><span>Ingresa un correo válido, por ejemplo nombre@negocio.pe.</span></span>
+            </div>
+            <div class="field" id="fl-clave">
+              <div class="login__row"><label class="field__label" for="clave">Contraseña <i data-h="login-clave"></i></label><a href="#" id="go-recover">¿Olvidaste tu contraseña?</a></div>
+              <div class="control"><i data-i="lock"></i><input id="clave" type="password" autocomplete="current-password" placeholder="Tu contraseña" aria-describedby="e-clave"><button type="button" class="control__btn" id="ver-clave" aria-label="Mostrar contraseña"><i data-i="eye"></i></button></div>
+              <span class="field__error" id="e-clave"><i data-i="alert"></i><span>Ingresa tu contraseña (mínimo 8 caracteres).</span></span>
+            </div>
+            <div class="login__row"><label class="check"><input type="checkbox" checked> Mantener la sesión en este equipo <i data-h="login-recordar"></i></label></div>
+            <button class="btn btn--primary btn--lg btn--block" type="submit" id="btn-ingresar">Ingresar <i data-i="arrow"></i></button>
+          </form>
+
+          <div class="login__demo" aria-labelledby="demo-t">
+            <div class="login__demo-head"><b id="demo-t">Acceso de revisión por perfil</b><span class="pill">3 cuentas</span></div>
+            <p>Completa el formulario con una cuenta de ejemplo. El perfil lo determina la cuenta, no una elección manual.</p>
+            <div class="demo-accounts" id="demo-accounts">
+              <button type="button" data-cuenta="negocio"><i data-i="store"></i><b>Negocio</b><small>Comercial Santa Rosa</small></button>
+              <button type="button" data-cuenta="cliente"><i data-i="users"></i><b>Cliente</b><small>Rosa María Quispe</small></button>
+              <button type="button" data-cuenta="plataforma"><i data-i="shield"></i><b>Plataforma</b><small>Equipo CreditPyme</small></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-recover" hidden>
+          <h2>Recupera tu acceso</h2>
+          <p>Te enviaremos un enlace temporal para crear una nueva contraseña.</p>
+          <form class="login__form" id="f-recover" novalidate>
+            <div class="field" id="fl-rec">
+              <label class="field__label" for="rec">Correo electrónico <i data-h="rec-correo"></i></label>
+              <div class="control"><i data-i="mail"></i><input id="rec" type="email" placeholder="nombre@negocio.pe"></div>
+              <span class="field__error"><i data-i="alert"></i><span>Ingresa un correo válido.</span></span>
+            </div>
+            <button class="btn btn--primary btn--lg btn--block" type="submit">Enviar enlace</button>
+            <a href="#" id="go-login" class="btn btn--ghost btn--block">Volver a iniciar sesión</a>
+          </form>
+        </div>
+        <p class="login__foot">© 2026 CreditPyme · Gestión de créditos para pequeños negocios</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/marca.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/ayudas.js"></script>
+  <script>
+    (function () {
+      CP_MARCA.pintar(); CP.expand();
+      var $ = function (id) { return document.getElementById(id); };
+      // Cuentas de revisión: el destino depende de la cuenta autenticada (perfil asociado al correo)
+      var CUENTAS = {
+        "admin@santarosa.pe": { perfil: "negocio", destino: "negocio/panel.html" },
+        "rosa.quispe@correo.pe": { perfil: "cliente", destino: "cliente/portal.html" },
+        "soporte@creditpyme.pe": { perfil: "plataforma", destino: "plataforma/panel.html" }
+      };
+      var CLAVE_REVISION = "revision2026";
+      var porPerfil = {}; Object.keys(CUENTAS).forEach(function (c) { porPerfil[CUENTAS[c].perfil] = c; });
+
+      function setError(id, on) { $(id).classList.toggle("has-error", on); $(id).querySelector("input").setAttribute("aria-invalid", String(on)); }
+      $("correo").addEventListener("input", function () { setError("fl-correo", false); $("err-cuenta").classList.remove("is-visible"); });
+      $("clave").addEventListener("input", function () { setError("fl-clave", false); $("err-cuenta").classList.remove("is-visible"); });
+      $("ver-clave").addEventListener("click", function () {
+        var vis = $("clave").type === "password"; $("clave").type = vis ? "text" : "password";
+        this.innerHTML = CP.icon(vis ? "eyeOff" : "eye"); this.setAttribute("aria-label", vis ? "Ocultar contraseña" : "Mostrar contraseña");
+      });
+      $("demo-accounts").addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
+        $("correo").value = porPerfil[b.getAttribute("data-cuenta")]; $("clave").value = CLAVE_REVISION;
+        setError("fl-correo", false); setError("fl-clave", false); $("err-cuenta").classList.remove("is-visible");
+        $("btn-ingresar").focus();
+      });
+      $("f-login").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var correo = $("correo").value.trim().toLowerCase(), clave = $("clave").value;
+        var okCorreo = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(correo), okClave = clave.length >= 8;
+        setError("fl-correo", !okCorreo); setError("fl-clave", !okClave);
+        if (!okCorreo) { $("correo").focus(); return; }
+        if (!okClave) { $("clave").focus(); return; }
+        var cuenta = CUENTAS[correo];
+        if (!cuenta || clave !== CLAVE_REVISION) { $("err-cuenta").classList.add("is-visible"); return; }
+        var btn = $("btn-ingresar"); btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span> Ingresando…';
+        setTimeout(function () { location.href = cuenta.destino; }, 650);
+      });
+      $("f-recover").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var ok = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($("rec").value.trim());
+        $("fl-rec").classList.toggle("has-error", !ok);
+        if (ok) CP.toast("Si el correo está registrado, recibirá un enlace para restablecer la contraseña.");
+      });
+      $("go-recover").onclick = function (e) { e.preventDefault(); $("panel-login").hidden = true; $("panel-recover").hidden = false; $("rec").focus(); };
+      $("go-login").onclick = function (e) { e.preventDefault(); $("panel-recover").hidden = true; $("panel-login").hidden = false; };
+      if (location.hash === "#error") { $("correo").value = "nombre@negocio.pe"; $("clave").value = "clave-incorrecta"; $("f-login").dispatchEvent(new Event("submit")); }
+    })();
+  </script>
+</body>
+</html>

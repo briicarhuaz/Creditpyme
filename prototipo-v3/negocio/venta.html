@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nueva venta al crédito · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="negocio" data-page="venta" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / Ventas / Nueva venta</div>
+        <h1>Nueva venta al crédito</h1>
+        <p>Selecciona al cliente y los productos. CreditPyme valida que la venta no supere su crédito disponible.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-main-r">
+      <div class="stack">
+        <section class="card">
+          <div class="card__body">
+            <div class="section-title"><span class="step">1</span>Cliente y línea de crédito</div>
+            <div class="form-grid">
+              <div class="field col-6"><label class="field__label" for="v-cli">Cliente <span class="req">*</span> <i data-h="v-cliente"></i></label><select class="select" id="v-cli"></select></div>
+              <div class="field col-3"><label class="field__label" for="v-fecha">Fecha y hora <i data-h="v-fecha"></i></label><input class="input" id="v-fecha" readonly></div>
+              <div class="field col-3"><label class="field__label" for="v-ciclo">Ciclo asignado <i data-h="v-ciclo"></i></label><input class="input" id="v-ciclo" readonly></div>
+            </div>
+            <dl class="kv mt-16">
+              <div><dt>Límite de crédito <i data-h="v-limite"></i></dt><dd id="v-limite"></dd></div>
+              <div><dt>Crédito utilizado <i data-h="v-utilizado"></i></dt><dd id="v-util"></dd></div>
+              <div class="kv--accent" id="kv-disp"><dt>Crédito disponible <i data-h="v-disponible"></i></dt><dd id="v-disp"></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="card card--flush">
+          <div class="card__body" style="padding:20px 20px 0">
+            <div class="section-title"><span class="step">2</span>Productos o servicios</div>
+            <div class="form-grid" style="align-items:end">
+              <div class="field col-8"><label class="field__label" for="v-prod">Producto del catálogo <i data-h="v-producto"></i></label><select class="select" id="v-prod"></select></div>
+              <div class="field col-2"><label class="field__label" for="v-cant">Cantidad <i data-h="v-cantidad"></i></label><input class="input num" id="v-cant" value="1" inputmode="numeric"></div>
+              <div class="field col-2"><button type="button" class="btn btn--secondary btn--block" id="v-agregar"><i data-i="plus"></i>Agregar</button></div>
+            </div>
+          </div>
+          <div class="table-wrap mt-16">
+            <table class="table table--stack table--cards">
+              <thead><tr><th>Producto</th><th>Unidad</th><th class="num">Cantidad</th><th class="num"><span class="th-help">Precio crédito <i data-h="prd-credito"></i></span></th><th class="num">Subtotal</th><th><span class="sr-only">Quitar</span></th></tr></thead>
+              <tbody id="v-items"></tbody>
+              <tfoot><tr><td colspan="4" style="text-align:right">Monto de la venta (P)</td><td class="num" id="v-total"></td><td></td></tr></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__body">
+            <div class="section-title"><span class="step">3</span>Modalidad de pago</div>
+            <div class="form-grid">
+              <div class="field col-6"><span class="field__label">Modalidad <i data-h="v-modalidad"></i></span>
+                <div class="segmented" role="group" aria-label="Modalidad de pago"><button type="button" aria-pressed="false" data-value="unico">Pago único</button><button type="button" aria-pressed="true" data-value="cuotas">Cuotas mensuales</button></div></div>
+              <div class="field col-3"><label class="field__label" for="v-ncuotas">N.º de cuotas <i data-h="v-cuotas"></i></label><select class="select" id="v-ncuotas"></select><span class="field__hint" id="v-plazo"></span></div>
+              <div class="field col-3"><label class="field__label" for="v-gracia">Días de gracia <i data-h="v-gracia"></i></label><div class="input-group"><input class="input num" id="v-gracia" readonly><span class="input-group__addon">días</span></div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stack sticky-side">
+        <div id="v-alerta"></div>
+        <div class="card card--dark summary">
+          <div class="summary__title">Monto a financiar (P) <i data-h="v-monto"></i></div>
+          <div class="summary__amount" id="s-monto"></div>
+          <ul class="summary__list" id="s-lista"></ul>
+          <p class="summary__note" id="s-nota"></p>
+          <div class="stack mt-16" style="gap:8px">
+            <button class="btn btn--primary btn--lg btn--block" id="v-confirmar" data-toast="Venta registrada. Se generó la operación y su cronograma de cuotas."><i data-i="check"></i>Confirmar venta</button>
+            <a class="btn btn--ghost btn--block" style="color:#cfe0db" href="panel.html">Cancelar</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      // Ventas de referencia por cliente (casos TEA-01 y TEA-04). Para el resto de clientes la venta empieza vacía.
+      var REF = {
+        "CLI-001": { op: "VCR-2026-0101", util: 0, disp: 6500, ciclo: "Setiembre 2026", corte: "30/09/2026 · 23:59", pagoCiclo: "05/10/2026" },
+        "CLI-005": { op: "SOL-2026-0105", util: 2500, disp: 2500, ciclo: "Octubre 2026", corte: "30/10/2026 · 23:59", pagoCiclo: "05/11/2026" }
+      };
+      var NUEVA = { fecha: D.fechaSistema + " 10:30", ciclo: "Octubre 2026", corte: "30/10/2026 · 23:59", pagoCiclo: "05/11/2026" };
+      var estado; // { ref, o, items, disp, cambiado }
+
+      $("v-prod").innerHTML = D.productos.filter(function (p) { return p.estado === "Activo"; }).map(function (p) {
+        return '<option value="' + p.id + '">' + CP.esc(p.desc) + " · " + p.unidad + " · " + CP.money(p.credito) + " (" + p.modalidad.toLowerCase() + ")</option>";
+      }).join("");
+      $("v-cli").innerHTML = CPR.clienteOptions("CLI-001", true);
+
+      function cargar(cliId) {
+        var c = CPR.cliente(cliId), r = REF[cliId], o = r ? CPR.operacion(r.op) : null;
+        estado = { c: c, r: r, o: o, items: o ? o.items.map(function (it) { return it.slice(); }) : [], disp: r ? r.disp : c.disponible, util: r ? r.util : c.utilizado, cambiado: false };
+        $("v-cli").value = cliId;
+        $("v-fecha").value = o ? o.fecha : NUEVA.fecha;
+        $("v-ciclo").value = r ? r.ciclo : NUEVA.ciclo;
+        $("v-limite").textContent = CP.money(c.cond.limite); $("v-util").textContent = CP.money(estado.util); $("v-disp").textContent = CP.money(estado.disp);
+        $("v-ncuotas").innerHTML = Array.from({ length: c.cond.plazo }, function (_, i) { return '<option' + (o && i + 1 === o.cuotas ? " selected" : "") + ">" + (i + 1) + "</option>"; }).join("");
+        $("v-plazo").textContent = "Máximo " + c.cond.plazo + " según sus condiciones";
+        pintar();
+      }
+
+      function pintar() {
+        var e = estado, r = e.r || NUEVA, o = e.o;
+        var total = e.items.reduce(function (a, it) { return a + CPR.producto(it[0]).credito * it[1]; }, 0);
+        var ref = o && !e.cambiado; // muestra los valores del cronograma de referencia
+        $("v-items").innerHTML = e.items.length ? e.items.map(function (it, i) {
+          var p = CPR.producto(it[0]);
+          return '<tr><td class="td-main" data-label="Producto"><div class="prod-cell">' + CPR.prodThumb(p) + '<div><div class="cell-main">' + CP.esc(p.desc) + '</div><div class="cell-sub">' + p.id + " · " + p.modalidad + "</div></div></div></td>" +
+            '<td class="hide-sm" data-label="Unidad">' + p.unidad + '</td><td class="num" data-label="Cant.">' + it[1] + '</td><td class="num" data-label="×">' + CP.money(p.credito) + "</td>" +
+            '<td class="num" data-label="="><b>' + CP.money(p.credito * it[1]) + '</b></td><td class="td-actions"><div class="actions"><button class="icon-btn icon-btn--bad" aria-label="Quitar ' + CP.esc(p.desc) + '" data-quitar="' + i + '">' + CP.icon("trash") + "</button></div></td></tr>";
+        }).join("") : '<tr><td colspan="6" class="subtle" style="text-align:center;padding:22px">Agrega productos del catálogo para armar la venta.</td></tr>';
+        $("v-total").textContent = CP.money(total);
+        $("s-monto").textContent = CP.money(total);
+
+        var vacio = !e.items.length, excede = total > e.disp;
+        $("kv-disp").className = excede ? "kv--bad" : "kv--accent";
+        $("v-gracia").value = ref && o.dias ? o.dias : "—";
+        var bloqueado = vacio || excede;
+        $("v-confirmar").disabled = bloqueado;
+        $("v-confirmar").style.opacity = bloqueado ? .45 : 1;
+        $("v-confirmar").style.cursor = bloqueado ? "not-allowed" : "pointer";
+        $("v-alerta").innerHTML = vacio ? ""
+          : excede
+          ? '<div class="alert alert--bad">' + CP.icon("alert") + "<div><strong>Venta no permitida.</strong> El monto (" + CP.money(total) + ") supera el crédito disponible (" + CP.money(e.disp) + ") en " + CP.money(total - e.disp) + ". Reduce el monto o solicita ampliar el límite.</div></div>"
+          : '<div class="alert alert--ok">' + CP.icon("checkCircle") + "<div><strong>Crédito suficiente.</strong> El monto no supera el crédito disponible; la venta puede confirmarse.</div></div>";
+        var pend = '<span style="font-weight:500;color:#9aa9a5">Al confirmar</span>';
+        $("s-lista").innerHTML =
+          "<li><span>Ciclo asignado</span><span>" + r.ciclo + "</span></li>" +
+          "<li><span>Fecha de corte</span><span>" + r.corte + "</span></li>" +
+          "<li><span>Fecha de pago del ciclo</span><span>" + r.pagoCiclo + "</span></li>" +
+          (excede ? "<li><span>Resultado</span><span>Rechazada</span></li>" :
+          "<li><span>Días de gracia</span><span>" + (ref ? o.dias + " días" : pend) + "</span></li>" +
+          "<li><span>Capital luego de la gracia</span><span>" + (ref ? CP.money(o.capitalGracia) : pend) + "</span></li>" +
+          "<li><span>Tasa efectiva mensual " + CP.help("Tasa efectiva mensual", CP_AYUDAS["v-tem"][1]) + "</span><span>" + (ref ? o.tasaPeriodo.replace("TEM ", "") : pend) + "</span></li>" +
+          "<li><span>Cuota mensual " + CP.help("Cuota mensual", CP_AYUDAS["v-cuota"][1]) + "</span><span>" + (ref ? o.cuotas + " × " + CP.money(o.cuota) : pend) + "</span></li>" +
+          "<li><span>Primer vencimiento</span><span>" + (ref ? o.primerVenc : pend) + "</span></li>");
+        $("s-nota").textContent = excede ? "" : ref ? "La última cuota se ajusta por redondeo." : "La tasa, la gracia y las cuotas se determinan con las condiciones del cliente al confirmar la venta.";
+      }
+
+      $("v-cli").addEventListener("change", function () { cargar(this.value); });
+      $("v-agregar").addEventListener("click", function () {
+        var id = $("v-prod").value, n = parseInt($("v-cant").value, 10);
+        if (!(n > 0)) { CP.toast("Ingresa una cantidad válida."); return; }
+        var it = estado.items.find(function (x) { return x[0] === id; });
+        if (it) it[1] += n; else estado.items.push([id, n]);
+        estado.cambiado = true;
+        pintar();
+      });
+      $("v-items").addEventListener("click", function (ev) {
+        var b = ev.target.closest("[data-quitar]");
+        if (!b) return;
+        estado.items.splice(+b.getAttribute("data-quitar"), 1);
+        estado.cambiado = true;
+        pintar();
+      });
+      cargar(new URLSearchParams(location.search).get("escenario") === "rechazo" ? "CLI-005" : "CLI-001");
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

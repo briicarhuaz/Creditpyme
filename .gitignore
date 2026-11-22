@@ -1,0 +1,36 @@
+# Lista blanca: solo se publican las carpetas del proyecto CreditPyme.
+# Todo lo demás de esta carpeta (informes, borradores, evidencias, fuentes, configuración local) queda fuera.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/.github/
+!/docs/
+!/prototipo-v3/
+!/frontend/
+!/backend/
+!/database/
+!/tests/
+
+# Credenciales y variables de entorno
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencias y archivos generados por compilacion
+node_modules/
+bin/
+obj/
+dist/
+build/
+__pycache__/
+*.log
+
+# Temporales del sistema y de Office
+~$*
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store

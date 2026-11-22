@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resumen · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="cliente" data-page="portal" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="page-head__eyebrow">Cliente de Comercial Santa Rosa</div>
+        <h1>Hola, Rosa María</h1>
+        <p>Tu línea de crédito, tu deuda y tus próximos vencimientos.</p>
+      </div>
+      <div class="page-head__actions"><a class="btn btn--secondary" href="estado-cuenta.html"><i data-i="file"></i>Estado de cuenta</a></div>
+    </div>
+
+    <section class="card stat-strip stat-strip--3" aria-label="Mi cuenta de crédito">
+      <div class="kpi">
+        <div class="kpi__label">Deuda actual <i data-h="k-deuda"></i></div>
+        <div class="kpi__value"><small>S/</small>2,899.97</div>
+        <div class="kpi__meta">1 compra en cuotas vigente</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">Crédito disponible <i data-h="v-disponible"></i></div>
+        <div class="kpi__value"><small>S/</small>3,600.03</div>
+        <div class="meter" aria-label="44.6 % de la línea utilizada"><span style="width:44.6%"></span></div>
+        <div class="kpi__meta">Línea de crédito S/ 6,500.00 <i data-h="k-linea"></i></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">Próxima cuota</div>
+        <div class="kpi__value"><small>S/</small>519.67</div>
+        <div class="kpi__meta"><span class="kpi__trend kpi__trend--info">Vence el 05/11/2026</span></div>
+      </div>
+    </section>
+
+    <div class="grid grid-main mt-24">
+      <section class="card card--flush">
+        <div class="card__head" style="padding-bottom:14px"><div><h2>Mis compras al crédito</h2><div class="subtle">Operaciones registradas por el negocio</div></div></div>
+        <div class="table-wrap">
+          <table class="table table--stack">
+            <thead><tr><th>Operación</th><th>Productos</th><th class="num">Monto</th><th class="num">Cuota</th><th>Estado</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="td-main" data-label="Operación"><span class="mono cell-main">VCR-2026-0101</span><div class="cell-sub">05/09/2026 · 6 cuotas</div></td>
+                <td data-label="Productos">Arroz extra añejo (8), leche evaporada (12), azúcar rubia (2)</td>
+                <td class="num" data-label="Monto">S/ 2,840.00</td>
+                <td class="num" data-label="Cuota">S/ 519.67</td>
+                <td data-label="Estado"><span class="badge badge--ok">Vigente</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head"><h2>Próximas cuotas</h2><a class="link-more" href="cuotas.html">Ver todas <i data-i="chev"></i></a></div>
+        <div class="card__body"><ul class="feed" id="prox"></ul></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    document.getElementById("prox").innerHTML = CP_DATA.cronogramas["VCR-2026-0101"].slice(0, 3).map(function (r, i) {
+      return '<li><span class="feed__dot' + (i ? "" : " feed__dot--warn") + '"></span><span class="feed__title">Cuota ' + r[0] + ' de 6</span><span class="feed__amount">' + CP.money(r[5]) +
+        '</span><span class="feed__meta">Vence el ' + r[1] + " · capital " + CP.money(r[4]) + " + interés " + CP.money(r[3]) + "</span></li>";
+    }).join("");
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

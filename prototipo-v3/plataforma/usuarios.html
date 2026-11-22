@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Usuarios · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="plataforma" data-page="usuarios" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Usuarios y accesos</h1>
+        <p>Cada usuario accede con su correo y un perfil que determina sus funciones: plataforma, negocio o cliente.</p>
+      </div>
+      <div class="page-head__actions"><button class="btn btn--primary" data-open="#drawer-usr"><i data-i="plus"></i>Crear usuario</button></div>
+    </div>
+
+    <section class="card stat-strip stat-strip--3" aria-label="Usuarios por perfil">
+      <div class="kpi"><div class="kpi__label">Administradores de plataforma</div><div class="kpi__value" id="k-p"></div><div class="kpi__meta">Gestionan negocios y usuarios</div></div>
+      <div class="kpi"><div class="kpi__label">Administradores de negocio</div><div class="kpi__value" id="k-n"></div><div class="kpi__meta">Gestionan clientes, ventas y cobros</div></div>
+      <div class="kpi"><div class="kpi__label">Clientes con acceso</div><div class="kpi__value" id="k-c"></div><div class="kpi__meta">Consultan su deuda y cuotas</div></div>
+    </section>
+
+    <section class="card card--flush mt-16">
+      <div class="table-toolbar">
+        <label class="search"><span class="sr-only">Buscar usuario</span><i data-i="search"></i><input class="input" type="search" placeholder="Buscar por nombre, correo o negocio" data-filter="#tb-usr"></label>
+        <select class="select" aria-label="Filtrar por perfil"><option>Todos los perfiles</option><option>Administrador de plataforma</option><option>Administrador del negocio</option><option>Cliente</option></select>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead><tr><th>Usuario</th><th><span class="th-help">Perfil <i data-h="usr-perfil"></i></span></th><th><span class="th-help">Negocio <i data-h="usr-negocio"></i></span></th><th>Último ingreso</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+          <tbody id="tb-usr"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <aside class="drawer" id="drawer-usr" aria-hidden="true" role="dialog" aria-labelledby="du-title">
+    <div class="drawer__head">
+      <div><h2 id="du-title">Crear usuario</h2><p class="subtle">El usuario recibirá una contraseña temporal.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><i data-i="close"></i></button>
+    </div>
+    <div class="drawer__body">
+      <div class="form-grid">
+        <div class="field col-12"><label class="field__label" for="u-mail">Correo electrónico <span class="req">*</span> <i data-h="usr-correo"></i></label><input class="input" id="u-mail" type="email" maxlength="100" placeholder="nombre@dominio.pe"></div>
+        <div class="field col-12"><label class="field__label" for="u-pass">Contraseña temporal <span class="req">*</span> <i data-h="usr-clave"></i></label><input class="input" id="u-pass" type="password" maxlength="100"></div>
+        <div class="field col-6"><label class="field__label" for="u-perfil">Perfil <span class="req">*</span> <i data-h="usr-perfil"></i></label><select class="select" id="u-perfil"><option>Administrador del negocio</option><option>Administrador de plataforma</option><option>Cliente</option></select></div>
+        <div class="field col-6"><label class="field__label" for="u-neg">Negocio asociado <i data-h="usr-negocio"></i></label><select class="select" id="u-neg"></select></div>
+      </div>
+    </div>
+    <div class="drawer__foot">
+      <button class="btn btn--secondary" data-close>Cancelar</button>
+      <button class="btn btn--primary" data-toast="Usuario creado. Se envió la contraseña temporal a su correo." data-close-after><i data-i="check"></i>Crear usuario</button>
+    </div>
+  </aside>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      function n(p) { return D.usuarios.filter(function (u) { return u.perfil === p; }).length; }
+      $("k-p").textContent = n("Administrador de plataforma"); $("k-n").textContent = n("Administrador del negocio"); $("k-c").textContent = n("Cliente");
+      $("u-neg").innerHTML = D.negocios.map(function (x) { return "<option>" + CP.esc(x.nombre) + "</option>"; }).join("");
+      var tagCls = { "Administrador de plataforma": "badge--brand", "Administrador del negocio": "badge--info", "Cliente": "badge--plain" };
+      $("tb-usr").innerHTML = D.usuarios.map(function (u) {
+        return '<tr><td class="td-main" data-label="Usuario">' + CPR.personCell(u.nombre, u.correo) + "</td>" +
+          '<td data-label="Perfil"><span class="badge badge--plain ' + (tagCls[u.perfil] || "") + '" style="' + (u.perfil === "Cliente" ? "background:var(--gray-100);color:var(--gray-700)" : "") + '">' + u.perfil + "</span></td>" +
+          '<td data-label="Negocio">' + CP.esc(u.negocio) + '</td><td data-label="Último ingreso">' + u.ultimo + '</td><td data-label="Estado">' + CP.badge(u.estado) + "</td>" +
+          '<td data-label="Acciones"><div class="row" style="justify-content:flex-end;gap:2px;flex-wrap:nowrap"><button class="icon-btn" data-toast="Enlace para restablecer la contraseña enviado." aria-label="Restablecer contraseña">' + CP.icon("lock") + '</button><button class="icon-btn" data-open="#drawer-usr" aria-label="Editar">' + CP.icon("edit") + "</button></div></td></tr>";
+      }).join("");
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

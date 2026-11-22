@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicio · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/panel.css">
+</head>
+<body data-role="negocio" data-page="panel" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Viernes 16 de octubre de 2026 · Comercial Santa Rosa</span>
+        <h1>Buenos días, Carlos</h1>
+        <p>Tu cartera de crédito de un vistazo. El detalle de cada cliente, con sus propias fechas de corte y pago, está en sus módulos.</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="btn btn--secondary" href="pagos.html"><i data-i="pago"></i>Registrar pago</a>
+        <a class="btn btn--primary" href="venta.html"><i data-i="plus"></i>Nueva venta al crédito</a>
+      </div>
+    </div>
+
+    <nav class="quick" aria-label="Acciones rápidas">
+      <a href="clientes.html?nuevo=1"><span><i data-i="users"></i></span><span><b>Nuevo cliente</b><small>Registro y condiciones</small></span><i data-i="arrow"></i></a>
+      <a href="productos.html"><span><i data-i="box"></i></span><span><b>Catálogo</b><small>7 productos y servicios</small></span><i data-i="arrow"></i></a>
+      <a href="cronograma.html"><span><i data-i="calendar"></i></span><span><b>Cronogramas</b><small>Cuotas por operación</small></span><i data-i="arrow"></i></a>
+      <a href="estado-cuenta.html"><span><i data-i="report"></i></span><span><b>Listados de pago</b><small>Generados en cada corte</small></span><i data-i="arrow"></i></a>
+    </nav>
+
+    <div class="dash">
+      <section class="hero-card span-5" aria-label="Capital por cobrar">
+        <div class="hero-card__top">
+          <span class="hero-card__label"><i data-i="wallet"></i>Capital por cobrar <i data-h="k-cartera"></i></span>
+          <span class="pill"><i data-i="clock"></i>Al 16/10/2026</span>
+        </div>
+        <div class="hero-card__amount" id="k-cartera"></div>
+        <p class="hero-card__sub" id="k-cartera-sub"></p>
+        <div class="util">
+          <div class="util__bar" role="img" id="util-bar"><span></span></div>
+          <div class="util__legend" id="util-legend"></div>
+        </div>
+        <div class="hero-card__stats">
+          <div><b>3</b><span>Operaciones vigentes</span></div>
+          <div><b>1</b><span>En período de gracia</span></div>
+          <div><b>1</b><span>Rechazada por límite</span></div>
+        </div>
+      </section>
+
+      <div class="kpis span-7">
+        <section class="panel kpi-card kpi-card--wide" aria-label="Cobros próximos">
+          <div class="kpi-card__head"><span class="kpi-card__label">Cobros próximos · 30 días <i data-h="k-ciclo"></i></span><span class="kpi-card__icon"><i data-i="calendar"></i></span></div>
+          <div class="kpi-card__split">
+            <div>
+              <div class="kpi-card__value" id="k-cobros"></div>
+              <div class="kpi-card__meta" id="k-cobros-meta"></div>
+            </div>
+            <ul class="due" id="due"></ul>
+          </div>
+        </section>
+        <section class="panel kpi-card" aria-label="Clientes activos">
+          <div class="kpi-card__head"><span class="kpi-card__label">Clientes activos <i data-h="k-clientes"></i></span><span class="kpi-card__icon"><i data-i="users"></i></span></div>
+          <div class="kpi-card__value" id="k-clientes"></div>
+          <div class="kpi-card__meta" id="k-clientes-meta"></div>
+          <div class="avatars" id="avatars"></div>
+        </section>
+        <section class="panel kpi-card" aria-label="Obligaciones vencidas">
+          <div class="kpi-card__head"><span class="kpi-card__label">Obligaciones vencidas <i data-h="k-mora"></i></span><span class="kpi-card__icon"><i data-i="alert"></i></span></div>
+          <div class="kpi-card__value">0</div>
+          <div class="kpi-card__meta">Última mora cobrada: S/ 7.57 el 15/10/2026</div>
+          <span class="status-ok"><i data-i="checkCircle"></i>Sin pagos vencidos pendientes</span>
+        </section>
+      </div>
+
+      <section class="panel span-8" aria-labelledby="t-venc">
+        <div class="panel__head">
+          <div><h2 id="t-venc">Vencimientos programados</h2><p id="venc-sub">Cuotas por cobrar en cada fecha de pago, según los cronogramas vigentes</p></div>
+          <div class="chart-head-tools">
+            <div class="segmented" id="vista" role="group" aria-label="Agrupar vencimientos"><button type="button" aria-pressed="true" data-value="mes">Por mes</button><button type="button" aria-pressed="false" data-value="cliente">Por cliente</button></div>
+          </div>
+        </div>
+        <div class="panel__body">
+          <div id="v-mes"><div class="chart" id="chart"></div><div class="legend" style="margin-top:12px"><span><i style="background:linear-gradient(#6ee7b7,#059669)"></i>Próximo vencimiento</span><span><i style="background:rgba(110,231,183,.35)"></i>Meses siguientes</span></div></div>
+          <div id="v-cliente" hidden><div class="client-bars" id="client-bars"></div></div>
+        </div>
+      </section>
+
+      <section class="panel span-4" aria-labelledby="t-act">
+        <div class="panel__head"><div><h2 id="t-act">Actividad reciente</h2><p>Ventas, pagos y cortes del negocio</p></div></div>
+        <div class="panel__body"><ul class="feed" id="feed"></ul></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      var cli = function (id) { return D.clientes.find(function (c) { return c.id === id; }); };
+      var activos = D.clientes.filter(function (c) { return c.estado === "Activo"; });
+      var utilizado = activos.reduce(function (a, c) { return a + c.utilizado; }, 0), limites = activos.reduce(function (a, c) { return a + c.cond.limite; }, 0);
+      var pct = utilizado / limites * 100;
+      $("k-cartera").innerHTML = "<small>S/</small>" + CP.money(utilizado, false);
+      $("k-cartera-sub").textContent = "Saldo de " + activos.length + " clientes, incluidos los intereses de gracia capitalizados.";
+      $("util-bar").innerHTML = '<span style="width:' + pct.toFixed(1) + '%"></span>';
+      $("util-bar").setAttribute("aria-label", Math.round(pct) + " % de las líneas autorizadas en uso");
+      $("util-legend").innerHTML = '<span><i style="background:#34d399"></i>Utilizado <b>' + Math.round(pct) + ' %</b></span><span>Disponible en líneas <b>' + CP.money(limites - utilizado) + "</b></span>";
+
+      // Cobros de los próximos 30 días: primera cuota pendiente de cada cronograma, con la fecha de pago de cada cliente
+      var hoy = new Date(2026, 9, 16), lim = new Date(2026, 10, 15);
+      var f = function (s) { var p = s.split("/"); return new Date(+p[2], p[1] - 1, +p[0]); };
+      var MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
+      var proximos = [];
+      D.operaciones.forEach(function (o) {
+        (D.cronogramas[o.id] || []).forEach(function (r) { var d = f(r[1]); if (d > hoy && d <= lim) proximos.push({ o: o, c: cli(o.cliente), r: r, d: d }); });
+      });
+      var total = proximos.reduce(function (a, p) { return a + p.r[5]; }, 0);
+      $("k-cobros").innerHTML = "<small>S/</small>" + CP.money(total, false);
+      $("k-cobros-meta").textContent = proximos.length + " cuotas de " + proximos.length + " clientes hasta el 15/11/2026";
+      $("due").innerHTML = proximos.map(function (p) {
+        return '<li><span class="due__date"><b>' + p.d.getDate().toString().padStart(2, "0") + "</b><small>" + MES[p.d.getMonth()] + '</small></span><span class="due__who"><b>' + CP.esc(p.c.nombre) + "</b><small>Cuota " + p.r[0] + " · pago el día " + p.c.cond.diaPago + " · corte el día " + p.c.cond.diaCorte + '</small></span><span class="due__amt">' + CP.money(p.r[5]) + "</span></li>";
+      }).join("");
+
+      $("k-clientes").textContent = activos.length;
+      $("k-clientes-meta").textContent = "de " + D.clientes.length + " registrados · 1 inactivo";
+      var tonos = ["#6ee7b7", "#34d399", "#a7f3d0", "#10b981", "#d1fae5"];
+      $("avatars").innerHTML = activos.map(function (c, i) { return '<span style="background:' + tonos[i % 5] + '" title="' + CP.esc(c.nombre) + '">' + c.nombre.split(" ").slice(0, 2).map(function (w) { return w[0]; }).join("") + "</span>"; }).join("");
+
+      // Gráfico por mes
+      var meses = {}, nombres = { "11/2026": "Nov", "12/2026": "Dic", "01/2027": "Ene", "02/2027": "Feb", "03/2027": "Mar", "04/2027": "Abr" };
+      Object.keys(D.cronogramas).forEach(function (op) { D.cronogramas[op].forEach(function (r) { var k = r[1].slice(3); meses[k] = meses[k] || { v: 0, n: 0 }; meses[k].v += r[5]; meses[k].n++; }); });
+      var serie = Object.keys(nombres).map(function (k, i) { return { name: nombres[k] + " " + k.slice(5), full: "Pagos de " + nombres[k].toLowerCase() + ". " + k.slice(3), value: Math.round(meses[k].v * 100) / 100, detail: meses[k].n + (meses[k].n > 1 ? " cuotas" : " cuota"), label: i === 0 ? CP.money(meses[k].v) : "" }; });
+      function dibujar() { CP.barChart($("chart"), serie, { label: "Vencimientos programados por mes" }); }
+      dibujar(); addEventListener("resize", function () { clearTimeout(dibujar.t); dibujar.t = setTimeout(dibujar, 150); });
+
+      // Por cliente: cuotas pendientes de cada cronograma, con sus propias condiciones
+      var porCli = Object.keys(D.cronogramas).map(function (op) {
+        var o = D.operaciones.find(function (x) { return x.id === op; }), c = cli(o.cliente), rs = D.cronogramas[op];
+        return { c: c, o: o, n: rs.length, v: rs.reduce(function (a, r) { return a + r[5]; }, 0) };
+      }).sort(function (a, b) { return b.v - a.v; });
+      var maxC = porCli[0].v;
+      $("client-bars").innerHTML = porCli.map(function (p) {
+        return '<div class="client-bars__row"><div class="client-bars__who"><b>' + CP.esc(p.c.nombre) + "</b><small>" + p.o.id + " · " + p.n + " cuotas · pago día " + p.c.cond.diaPago + '</small></div><div class="client-bars__track"><span style="width:' + (p.v / maxC * 100).toFixed(1) + '%"></span></div><span class="client-bars__amt">' + CP.money(p.v) + "</span></div>";
+      }).join("");
+      $("vista").addEventListener("change", function (e) {
+        var m = e.detail === "mes"; $("v-mes").hidden = !m; $("v-cliente").hidden = m;
+        $("venc-sub").textContent = m ? "Cuotas por cobrar en cada fecha de pago, según los cronogramas vigentes" : "Total de cuotas pendientes por operación, con la fecha de pago de cada cliente";
+        if (m) dibujar();
+      });
+
+      var IC = { ok: "pago", warn: "clock", bad: "ban", info: "venta" };
+      $("feed").innerHTML = D.actividad.map(function (a) {
+        var ic = a.titulo.indexOf("Corte") === 0 ? "report" : IC[a.tipo];
+        return '<li><span class="feed__ic feed__ic--' + a.tipo + '">' + CP.icon(ic) + '</span><span class="feed__t">' + CP.esc(a.titulo) + '</span><span class="feed__a">' + (a.monto != null ? CP.money(a.monto) : "") + '</span><span class="feed__m">' + CP.esc(a.meta) + "</span></li>";
+      }).join("");
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

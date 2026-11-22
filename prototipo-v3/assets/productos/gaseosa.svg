@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Pack de botellas de gaseosa de 3 litros">
+  <defs>
+    <radialGradient id="gbg" cx=".42" cy=".3" r=".95"><stop offset="0" stop-color="#25403a"/><stop offset=".55" stop-color="#0e1c18"/><stop offset="1" stop-color="#050a08"/></radialGradient>
+    <radialGradient id="gpiso" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2b4a42" stop-opacity=".75"/><stop offset="1" stop-color="#2b4a42" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gluz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <filter id="gsombra" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="gsuave" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="ggrano" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0" result="a"/>
+      <feComposite in="a" in2="SourceGraphic" operator="in" result="g"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge>
+    </filter>
+    
+    <linearGradient id="gliq" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a0904"/><stop offset=".3" stop-color="#6b2a12"/><stop offset=".55" stop-color="#3f170a"/><stop offset="1" stop-color="#140603"/></linearGradient>
+    <linearGradient id="gcil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+    <linearGradient id="glab" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f1d1d"/><stop offset=".4" stop-color="#e11d48"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient>
+    <linearGradient id="gtapa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f1d1d"/><stop offset=".45" stop-color="#ef4444"/><stop offset="1" stop-color="#5f1414"/></linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#gbg)"/>
+  <ellipse cx="130" cy="70" rx="210" ry="150" fill="url(#gluz)"/>
+  <ellipse cx="200" cy="330" rx="190" ry="44" fill="url(#gpiso)"/>
+  <ellipse cx="200" cy="334" rx="150" ry="15" fill="#000" opacity="0.7" filter="url(#gsombra)"/>
+  
+  <g transform="translate(126 0) scale(0.88)" opacity="0.9">
+    <rect x="-15" y="52" width="30" height="20" rx="5" fill="url(#gtapa)"/>
+    <path d="M-13 72h26v10c24 12 32 30 32 52v26c-6 8-6 18 0 26v118c0 14-10 22-22 22h-46c-12 0-22-8-22-22V186c6-8 6-18 0-26v-26c0-22 8-40 32-52Z" fill="url(#gliq)"/>
+    <path d="M-13 72h26v10c24 12 32 30 32 52v26c-6 8-6 18 0 26v118c0 14-10 22-22 22h-46c-12 0-22-8-22-22V186c6-8 6-18 0-26v-26c0-22 8-40 32-52Z" fill="url(#gcil)"/>
+    <rect x="-45" y="200" width="90" height="62" fill="url(#glab)"/>
+    <text x="0" y="230" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#fff" letter-spacing=".5">REFRESCA</text>
+    <text x="0" y="252" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#fee2e2">3 L</text>
+    <path d="M-34 120c-4 50-4 130 0 200h8c-3-70-3-150 0-200Z" fill="#fff" opacity="0.5" filter="url(#gsuave)"/>
+    <path d="M-30 300h60M-24 316h48" stroke="#fff" stroke-opacity=".08" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  
+  <g transform="translate(274 0) scale(0.88)" opacity="0.9">
+    <rect x="-15" y="52" width="30" height="20" rx="5" fill="url(#gtapa)"/>
+    <path d="M-13 72h26v10c24 12 32 30 32 52v26c-6 8-6 18 0 26v118c0 14-10 22-22 22h-46c-12 0-22-8-22-22V186c6-8 6-18 0-26v-26c0-22 8-40 32-52Z" fill="url(#gliq)"/>
+    <path d="M-13 72h26v10c24 12 32 30 32 52v26c-6 8-6 18 0 26v118c0 14-10 22-22 22h-46c-12 0-22-8-22-22V186c6-8 6-18 0-26v-26c0-22 8-40 32-52Z" fill="url(#gcil)"/>
+    <rect x="-45" y="200" width="90" height="62" fill="url(#glab)"/>
+    <text x="0" y="230" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#fff" letter-spacing=".5">REFRESCA</text>
+    <text x="0" y="252" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#fee2e2">3 L</text>
+    <path d="M-34 120c-4 50-4 130 0 200h8c-3-70-3-150 0-200Z" fill="#fff" opacity="0.5" filter="url(#gsuave)"/>
+    <path d="M-30 300h60M-24 316h48" stroke="#fff" stroke-opacity=".08" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  
+  <g transform="translate(200 0) scale(1)" opacity="1">
+    <rect x="-15" y="52" width="30" height="20" rx="5" fill="url(#gtapa)"/>
+    <path d="M-13 72h26v10c24 12 32 30 32 52v26c-6 8-6 18 0 26v118c0 14-10 22-22 22h-46c-12 0-22-8-22-22V186c6-8 6-18 0-26v-26c0-22 8-40 32-52Z" fill="url(#gliq)"/>
+    <path d="M-13 72h26v10c24 12 32 30 32 52v26c-6 8-6 18 0 26v118c0 14-10 22-22 22h-46c-12 0-22-8-22-22V186c6-8 6-18 0-26v-26c0-22 8-40 32-52Z" fill="url(#gcil)"/>
+    <rect x="-45" y="200" width="90" height="62" fill="url(#glab)"/>
+    <text x="0" y="230" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#fff" letter-spacing=".5">REFRESCA</text>
+    <text x="0" y="252" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#fee2e2">3 L</text>
+    <path d="M-34 120c-4 50-4 130 0 200h8c-3-70-3-150 0-200Z" fill="#fff" opacity="0.5" filter="url(#gsuave)"/>
+    <path d="M-30 300h60M-24 316h48" stroke="#fff" stroke-opacity=".08" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M90 300c70 10 150 10 220 0" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="7" stroke-linecap="round"/>
+</svg>

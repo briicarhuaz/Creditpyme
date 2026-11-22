@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Saco de arroz extra añejo de 50 kg">
+  <defs>
+    <radialGradient id="abg" cx=".42" cy=".3" r=".95"><stop offset="0" stop-color="#25403a"/><stop offset=".55" stop-color="#0e1c18"/><stop offset="1" stop-color="#050a08"/></radialGradient>
+    <radialGradient id="apiso" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2b4a42" stop-opacity=".75"/><stop offset="1" stop-color="#2b4a42" stop-opacity="0"/></radialGradient>
+    <radialGradient id="aluz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <filter id="asombra" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="asuave" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="agrano" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0" result="a"/>
+      <feComposite in="a" in2="SourceGraphic" operator="in" result="g"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge>
+    </filter>
+    
+    <linearGradient id="as" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#cfc6ae"/><stop offset=".32" stop-color="#f7f3e8"/><stop offset=".68" stop-color="#e6ddc7"/><stop offset="1" stop-color="#a99f84"/></linearGradient>
+    <linearGradient id="av" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <pattern id="atejido" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5h7M3.5 0v7" stroke="#000" stroke-opacity=".09" stroke-width="1.2"/></pattern>
+  </defs>
+  <rect width="400" height="400" fill="url(#abg)"/>
+  <ellipse cx="130" cy="70" rx="210" ry="150" fill="url(#aluz)"/>
+  <ellipse cx="200" cy="330" rx="190" ry="44" fill="url(#apiso)"/>
+  <ellipse cx="200" cy="328" rx="120" ry="15" fill="#000" opacity="0.7" filter="url(#asombra)"/>
+  <g filter="url(#agrano)">
+    <path d="M118 96c26-12 138-12 164 0l10 22c18 54 20 140 6 192-4 14-14 20-28 20H130c-14 0-24-6-28-20-14-52-12-138 6-192Z" fill="url(#as)"/>
+    <path d="M118 96c26-12 138-12 164 0l10 22c18 54 20 140 6 192-4 14-14 20-28 20H130c-14 0-24-6-28-20-14-52-12-138 6-192Z" fill="url(#atejido)"/>
+    <path d="M118 96c26-12 138-12 164 0l10 22c18 54 20 140 6 192-4 14-14 20-28 20H130c-14 0-24-6-28-20-14-52-12-138 6-192Z" fill="url(#av)"/>
+  </g>
+  <path d="M112 104c28-12 148-12 176 0" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="3" stroke-dasharray="7 5"/>
+  <path d="M120 92c6-14 14-18 22-14M280 92c-6-14-14-18-22-14" fill="none" stroke="#f7f3e8" stroke-width="9" stroke-linecap="round"/>
+  <rect x="134" y="150" width="132" height="122" rx="16" fill="#0f5132"/>
+  <rect x="134" y="150" width="132" height="34" rx="16" fill="#10b981"/>
+  <rect x="134" y="168" width="132" height="16" fill="#10b981"/>
+  <text x="200" y="174" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#04241a" letter-spacing="1.5">MOLISUR</text>
+  <g fill="#f7f3e8"><ellipse cx="186" cy="214" rx="7" ry="15" transform="rotate(-24 186 214)"/><ellipse cx="200" cy="208" rx="7" ry="15"/><ellipse cx="214" cy="214" rx="7" ry="15" transform="rotate(24 214 214)"/></g>
+  <text x="200" y="258" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#ecfdf5">Extra añejo</text>
+  <rect x="172" y="284" width="56" height="22" rx="11" fill="#10b981"/>
+  <text x="200" y="300" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="#04241a">50 kg</text>
+  <path d="M132 120c-10 50-12 120-2 176h12c-8-56-6-124 4-176Z" fill="#fff" opacity="0.3" filter="url(#asuave)"/>
+</svg>

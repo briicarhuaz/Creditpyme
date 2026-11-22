@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registrar pago · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+  <style>
+    .imput { list-style: none; margin: 0; padding: 0; counter-reset: imp; }
+    .imput li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-100); font-size: 13.5px; }
+    .imput li:last-child { border-bottom: 0; }
+    .imput li::before { counter-increment: imp; content: counter(imp); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; font-size: 12px; flex-shrink: 0; }
+    .imput li.is-zero { color: var(--text-3); }
+    .imput li.is-zero::before { background: var(--gray-100); color: var(--text-3); }
+    .imput .num { margin-left: auto; font-weight: 650; }
+    .imput-total { display: flex; justify-content: space-between; padding: 12px 0 0; margin-top: 4px; border-top: 2px solid var(--line); font-weight: 700; }
+  </style>
+</head>
+<body data-role="negocio" data-page="pagos" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / Cobranza / Registrar pago</div>
+        <h1>Registrar pago</h1>
+        <p>Muestra el importe exigible y, si el pago es posterior al vencimiento, el interés moratorio como concepto separado.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-main">
+      <section class="card">
+        <div class="card__body">
+          <div class="section-title"><span class="step">1</span>Obligación a pagar</div>
+          <div class="form-grid">
+            <div class="field col-6"><label class="field__label" for="p-cli">Cliente <i data-h="pg-cliente"></i></label><select class="select" id="p-cli"></select></div>
+            <div class="field col-6"><label class="field__label" for="p-obl">Obligación <i data-h="pg-obligacion"></i></label><select class="select" id="p-obl"></select></div>
+          </div>
+          <dl class="kv mt-16" id="p-kv"></dl>
+
+          <div class="section-title mt-24"><span class="step">2</span>Datos del pago</div>
+          <div class="form-grid">
+            <div class="field col-6"><label class="field__label" for="p-fecha">Fecha real de pago <span class="req">*</span> <i data-h="pg-fecha"></i></label><input class="input" id="p-fecha"></div>
+            <div class="field col-6"><label class="field__label" for="p-monto">Monto entregado <span class="req">*</span> <i data-h="pg-monto"></i></label><div class="input-group"><span class="input-group__addon">S/</span><input class="input num" id="p-monto" inputmode="decimal"></div></div>
+          </div>
+          <div id="p-alerta" class="mt-16"></div>
+        </div>
+        <div class="card__foot">
+          <a class="btn btn--secondary" href="cuenta-corriente.html">Ver cuenta corriente</a>
+          <button class="btn btn--primary" id="p-registrar" data-toast="Pago registrado y aplicado en el orden de imputación."><i data-i="check"></i>Registrar pago</button>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="card__head"><div><h2>Aplicación del pago</h2><div class="subtle">Orden de imputación <i data-h="pg-imputacion"></i></div></div></div>
+        <div class="card__body">
+          <ol class="imput" id="p-imput"></ol>
+          <div class="imput-total"><span>Total aplicado</span><span class="num" id="p-total"></span></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="card card--flush mt-16">
+      <div class="card__head" style="padding-bottom:12px"><div><h2>Historial de pagos</h2><div class="subtle">Pagos registrados en el negocio</div></div></div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead><tr><th>Fecha</th><th>Cliente</th><th>Obligación</th><th class="num">Mora</th><th class="num">Interés</th><th class="num">Capital</th><th class="num">Total</th><th>Resultado</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="td-main" data-label="Fecha"><b>15/10/2026</b><div class="cell-sub">17:42 · 10 días de atraso</div></td>
+              <td data-label="Cliente">Juan Carlos Pérez Soto</td>
+              <td data-label="Obligación"><span class="mono">VCR-2026-0102</span> · pago único</td>
+              <td class="num" data-label="Mora">7.57</td><td class="num" data-label="Interés">20.76</td><td class="num" data-label="Capital">1,500.00</td>
+              <td class="num" data-label="Total"><b>1,528.33</b></td>
+              <td data-label="Resultado"><span class="badge badge--info">Cancelada</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      // Obligación pendiente por cliente: TEA-02 (pago único con 10 días de mora) y la primera cuota de cada cronograma vigente
+      var OBL = { "CLI-002": { obl: "VCR-2026-0102 · Pago único · venció 05/10/2026", venc: "05/10/2026", exigible: 1520.76, fecha: "15/10/2026", dias: 10, mora: 7.57, interes: 20.76, capital: 1500.00 } };
+      D.operaciones.forEach(function (o) {
+        var cr = D.cronogramas[o.id];
+        if (!cr) return;
+        var r = cr[0];
+        OBL[o.cliente] = { obl: o.id + " · Cuota 1 de " + cr.length + " · vence " + r[1], venc: r[1], exigible: r[5], fecha: r[1], dias: 0, mora: 0, interes: r[3], capital: r[4] };
+      });
+      $("p-cli").innerHTML = D.clientes.filter(function (c) { return OBL[c.id]; }).map(function (c) {
+        return '<option value="' + c.id + '">' + CP.esc(c.nombre) + " · DNI " + c.doc + "</option>";
+      }).join("");
+      function show(cli) {
+        var e = OBL[cli], total = e.mora + e.interes + e.capital;
+        $("p-cli").value = cli;
+        $("p-obl").innerHTML = "<option>" + e.obl + "</option>";
+        $("p-fecha").value = e.fecha; $("p-monto").value = CP.money(total, false);
+        $("p-kv").innerHTML =
+          "<div><dt>Vencimiento</dt><dd>" + e.venc + "</dd></div>" +
+          "<div><dt>Importe exigible " + CP.help("Importe exigible", CP_AYUDAS["pg-exigible"][1]) + "</dt><dd>" + CP.money(e.exigible) + "</dd></div>" +
+          '<div class="' + (e.dias ? "kv--bad" : "kv--accent") + '"><dt>Interés moratorio ' + CP.help("Interés moratorio", CP_AYUDAS["pg-mora"][1]) + "</dt><dd>" + CP.money(e.mora) + (e.dias ? ' <span style="font-size:12px;font-weight:500">(' + e.dias + " días)</span>" : "") + "</dd></div>";
+        $("p-alerta").innerHTML = e.dias
+          ? '<div class="alert alert--warn">' + CP.icon("clock") + "<div><strong>Pago fuera de plazo.</strong> " + e.dias + " días de atraso (30/360). La mora se registra separada del interés compensatorio.</div></div>"
+          : '<div class="alert alert--ok">' + CP.icon("checkCircle") + "<div><strong>Pago dentro del plazo.</strong> No corresponde interés moratorio.</div></div>";
+        $("p-imput").innerHTML =
+          '<li class="' + (e.mora ? "" : "is-zero") + '">Interés moratorio<span class="num">' + CP.money(e.mora) + "</span></li>" +
+          "<li>Interés compensatorio<span class=\"num\">" + CP.money(e.interes) + "</span></li>" +
+          "<li>Capital<span class=\"num\">" + CP.money(e.capital) + "</span></li>";
+        $("p-total").textContent = CP.money(total);
+      }
+      $("p-cli").addEventListener("change", function () { show(this.value); });
+      show(new URLSearchParams(location.search).get("cliente") || "CLI-002");
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

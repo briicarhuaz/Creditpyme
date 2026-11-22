@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Saco de azúcar rubia de 50 kg">
+  <defs>
+    <radialGradient id="zbg" cx=".42" cy=".3" r=".95"><stop offset="0" stop-color="#25403a"/><stop offset=".55" stop-color="#0e1c18"/><stop offset="1" stop-color="#050a08"/></radialGradient>
+    <radialGradient id="zpiso" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2b4a42" stop-opacity=".75"/><stop offset="1" stop-color="#2b4a42" stop-opacity="0"/></radialGradient>
+    <radialGradient id="zluz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <filter id="zsombra" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="zsuave" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="zgrano" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0" result="a"/>
+      <feComposite in="a" in2="SourceGraphic" operator="in" result="g"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge>
+    </filter>
+    
+    <linearGradient id="zs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9c7344"/><stop offset=".32" stop-color="#e3bd86"/><stop offset=".68" stop-color="#cfa26b"/><stop offset="1" stop-color="#7e5a32"/></linearGradient>
+    <linearGradient id="zv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <pattern id="ztejido" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5h7M3.5 0v7" stroke="#000" stroke-opacity=".09" stroke-width="1.2"/></pattern>
+  </defs>
+  <rect width="400" height="400" fill="url(#zbg)"/>
+  <ellipse cx="130" cy="70" rx="210" ry="150" fill="url(#zluz)"/>
+  <ellipse cx="200" cy="330" rx="190" ry="44" fill="url(#zpiso)"/>
+  <ellipse cx="200" cy="328" rx="120" ry="15" fill="#000" opacity="0.7" filter="url(#zsombra)"/>
+  <g filter="url(#zgrano)">
+    <path d="M118 96c26-12 138-12 164 0l10 22c18 54 20 140 6 192-4 14-14 20-28 20H130c-14 0-24-6-28-20-14-52-12-138 6-192Z" fill="url(#zs)"/>
+    <path d="M118 96c26-12 138-12 164 0l10 22c18 54 20 140 6 192-4 14-14 20-28 20H130c-14 0-24-6-28-20-14-52-12-138 6-192Z" fill="url(#ztejido)"/>
+    <path d="M118 96c26-12 138-12 164 0l10 22c18 54 20 140 6 192-4 14-14 20-28 20H130c-14 0-24-6-28-20-14-52-12-138 6-192Z" fill="url(#zv)"/>
+  </g>
+  <path d="M112 104c28-12 148-12 176 0" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="3" stroke-dasharray="7 5"/>
+  <path d="M120 92c6-14 14-18 22-14M280 92c-6-14-14-18-22-14" fill="none" stroke="#e3bd86" stroke-width="9" stroke-linecap="round"/>
+  <rect x="134" y="150" width="132" height="122" rx="16" fill="#fbf3e4"/>
+  <rect x="134" y="150" width="132" height="34" rx="16" fill="#d97706"/>
+  <rect x="134" y="168" width="132" height="16" fill="#d97706"/>
+  <text x="200" y="174" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#2a1503" letter-spacing="1.5">DULCEMAR</text>
+  <g><path d="M178 214l14-7 14 7-14 7Z" fill="#fff"/><path d="M178 214v16l14 7v-16Z" fill="#ead9bb"/><path d="M206 214v16l-14 7v-16Z" fill="#d4bd95"/><path d="M198 222l14-7 14 7-14 7Z" fill="#fff"/><path d="M198 222v14l14 7v-14Z" fill="#ead9bb"/><path d="M226 222v14l-14 7v-14Z" fill="#d4bd95"/></g>
+  <text x="200" y="258" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#5a3a12">Azúcar rubia</text>
+  <rect x="172" y="284" width="56" height="22" rx="11" fill="#d97706"/>
+  <text x="200" y="300" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="#2a1503">50 kg</text>
+  <path d="M132 120c-10 50-12 120-2 176h12c-8-56-6-124 4-176Z" fill="#fff" opacity="0.3" filter="url(#zsuave)"/>
+</svg>

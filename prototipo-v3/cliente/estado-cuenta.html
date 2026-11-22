@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pagos y estado de cuenta · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="cliente" data-page="estado-cuenta-cliente" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="portal.html">Resumen</a> / Pagos y estado de cuenta</div>
+        <h1>Pagos y estado de cuenta</h1>
+        <p>Lo que debes pagar en el ciclo y los pagos que ya registró el negocio.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-main">
+      <section class="card">
+        <div class="card__head">
+          <div><h2>Estado de cuenta · ciclo octubre 2026</h2><div class="subtle">Corte 30/10/2026 a las 23:59 <i data-h="cc-dia-corte"></i> · pago hasta el 05/11/2026 <i data-h="cc-dia-pago"></i></div></div>
+          <button class="btn btn--secondary btn--sm" data-toast="Preparando el estado de cuenta en PDF…"><i data-i="download"></i>PDF</button>
+        </div>
+        <div class="card__body">
+          <div class="section-title">Compras del ciclo</div>
+          <p class="subtle" style="margin-bottom:18px">No registras compras nuevas en este ciclo.</p>
+          <div class="section-title">Cuotas que vencen el 05/11/2026</div>
+          <dl class="dl">
+            <div><dt>Cuota 1 de 6 · <span class="mono">VCR-2026-0101</span></dt><dd></dd></div>
+            <div><dt style="padding-left:14px">Capital (amortización)</dt><dd>S/ 458.43</dd></div>
+            <div><dt style="padding-left:14px">Interés compensatorio</dt><dd>S/ 61.24</dd></div>
+            <div><dt>Interés moratorio <i data-h="pg-mora"></i></dt><dd>S/ 0.00</dd></div>
+            <div class="dl__total"><dt>Total a pagar</dt><dd>S/ 519.67</dd></div>
+          </dl>
+          <div class="alert alert--info mt-16"><i data-i="info"></i><div>Si pagas después del 05/11/2026 se cobrará <b>interés moratorio</b> (1.5 % efectiva mensual) por los días de atraso, como concepto separado.</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head"><div><h2>Historial de pagos</h2><div class="subtle">Pagos aplicados a tus compras <i data-h="pg-imputacion"></i></div></div></div>
+        <div class="card__body">
+          <div class="empty">
+            <div class="empty__icon"><i data-i="pago"></i></div>
+            <b>Aún no registras pagos</b>
+            <p>Tu primera cuota vence el 05/11/2026. Los pagos aparecerán aquí con su fecha y el detalle de mora, interés y capital.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

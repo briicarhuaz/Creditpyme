@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Servicio de reparto a domicilio: moto con caja de entrega">
+  <defs>
+    <radialGradient id="rbg" cx=".42" cy=".3" r=".95"><stop offset="0" stop-color="#25403a"/><stop offset=".55" stop-color="#0e1c18"/><stop offset="1" stop-color="#050a08"/></radialGradient>
+    <radialGradient id="rpiso" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2b4a42" stop-opacity=".75"/><stop offset="1" stop-color="#2b4a42" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rluz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <filter id="rsombra" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="rsuave" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="rgrano" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0" result="a"/>
+      <feComposite in="a" in2="SourceGraphic" operator="in" result="g"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge>
+    </filter>
+    
+    <linearGradient id="rcuerpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4be3aa"/><stop offset="1" stop-color="#04694a"/></linearGradient>
+    <linearGradient id="rcaja" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf8f1"/><stop offset="1" stop-color="#bdb5a1"/></linearGradient>
+    <radialGradient id="rrueda" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#3a4448"/><stop offset="1" stop-color="#0b0f10"/></radialGradient>
+    <radialGradient id="rllanta" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#e5eaec"/><stop offset="1" stop-color="#7c878c"/></radialGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#rbg)"/>
+  <ellipse cx="130" cy="70" rx="210" ry="150" fill="url(#rluz)"/>
+  <ellipse cx="200" cy="330" rx="190" ry="44" fill="url(#rpiso)"/>
+  <ellipse cx="205" cy="322" rx="160" ry="14" fill="#000" opacity="0.7" filter="url(#rsombra)"/>
+  <g stroke="#6ee7b7" stroke-width="6" stroke-linecap="round" opacity=".35"><path d="M30 196h52M18 226h66M38 256h40"/></g>
+  <g filter="url(#rgrano)">
+    <rect x="96" y="132" width="100" height="84" rx="12" fill="url(#rcaja)"/>
+  </g>
+  <path d="M96 158h100" stroke="#a8a08b" stroke-width="3"/>
+  <path d="M132 132v26M160 132v26" stroke="#10b981" stroke-width="7"/>
+  <text x="146" y="198" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="#4b5563">ENTREGA</text>
+  <path d="M96 252c14-26 46-32 82-28l52 4 24-52h26l-18 46c26 4 42 18 50 38H96Z" fill="url(#rcuerpo)"/>
+  <path d="M112 246c16-16 40-20 70-18l50 4-4 8-48-4c-28-2-50 2-64 14Z" fill="#fff" opacity="0.4" filter="url(#rsuave)"/>
+  <path d="M262 172l34-10" stroke="#1f3c33" stroke-width="9" stroke-linecap="round"/>
+  <rect x="166" y="218" width="68" height="12" rx="6" fill="#0b1915"/>
+  <circle cx="134" cy="286" r="38" fill="url(#rrueda)"/><circle cx="134" cy="286" r="17" fill="url(#rllanta)"/><circle cx="134" cy="286" r="6" fill="#1f2a2e"/>
+  <circle cx="290" cy="286" r="38" fill="url(#rrueda)"/><circle cx="290" cy="286" r="17" fill="url(#rllanta)"/><circle cx="290" cy="286" r="6" fill="#1f2a2e"/>
+  <circle cx="300" cy="222" r="8" fill="#fef3c7"/>
+  <path d="M292 214h18v16h-18Z" fill="#fff" opacity="0.7" filter="url(#rsuave)"/>
+  <g transform="translate(316 86)"><path d="M0 66C-24 36-30 22-30 6a30 30 0 0 1 60 0c0 16-6 30-30 60Z" fill="#fbbf24"/><circle cx="0" cy="6" r="11" fill="#2a1f05"/></g>
+</svg>

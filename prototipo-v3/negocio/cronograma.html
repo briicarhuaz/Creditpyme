@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cronograma de pagos · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="negocio" data-page="cronograma" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / Ventas / Cronogramas</div>
+        <h1>Cronograma de pagos</h1>
+        <p>Cuotas de cada operación en cuotas: método francés vencido ordinario, meses de 30 días y ajuste de redondeo en la última cuota.</p>
+      </div>
+      <div class="page-head__actions">
+        <button class="btn btn--secondary" data-toast="Preparando el cronograma en PDF…"><i data-i="download"></i>Exportar</button>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card__body">
+        <div class="form-grid">
+          <div class="field col-6"><label class="field__label" for="op">Operación <i data-h="cr-operacion"></i></label><select class="select" id="op"></select></div>
+          <div class="field col-6"><span class="field__label">Cliente</span><div id="op-cli" style="min-height:40px;display:flex;align-items:center"></div></div>
+        </div>
+        <dl class="kv mt-16" id="op-kv" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></dl>
+      </div>
+    </section>
+
+    <section class="card card--flush mt-16">
+      <div class="card__head" style="padding-bottom:12px">
+        <div><h2>Detalle de cuotas</h2><div class="subtle" id="op-sub"></div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead><tr>
+            <th>N.º</th><th>Vencimiento</th>
+            <th class="num"><span class="th-help">Saldo inicial <i data-h="cr-saldo-ini"></i></span></th>
+            <th class="num"><span class="th-help">Interés <i data-h="cr-interes"></i></span></th>
+            <th class="num"><span class="th-help">Amortización <i data-h="cr-amort"></i></span></th>
+            <th class="num">Cuota</th>
+            <th class="num"><span class="th-help">Saldo final <i data-h="cr-saldo-fin"></i></span></th>
+            <th>Estado</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot><tr><td>Totales</td><td></td><td></td><td class="num" id="t-int"></td><td class="num" id="t-amo"></td><td class="num" id="t-cuo"></td><td></td><td></td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      var ops = D.operaciones.filter(function (o) { return D.cronogramas[o.id]; });
+      var sel = new URLSearchParams(location.search).get("op");
+      if (!D.cronogramas[sel]) sel = ops[0].id;
+      $("op").innerHTML = ops.map(function (o) { return '<option value="' + o.id + '"' + (o.id === sel ? " selected" : "") + ">" + o.id + " · " + CPR.cliente(o.cliente).nombre + "</option>"; }).join("");
+      function show(id) {
+        var o = CPR.operacion(id), c = CPR.cliente(o.cliente), t = CPR.cronogramaTotales(id);
+        $("op-cli").innerHTML = CPR.personCell(c.nombre, "DNI " + c.doc) + '<span style="margin-left:12px">' + CP.badge(o.estado) + "</span>";
+        $("op-kv").innerHTML =
+          "<div><dt>Monto de la venta (P)</dt><dd>" + CP.money(o.capital) + "</dd></div>" +
+          "<div><dt>Días de gracia " + CP.help("Días de gracia", CP_AYUDAS["v-gracia"][1]) + "</dt><dd>" + o.dias + " días</dd></div>" +
+          "<div><dt>Capital luego de gracia</dt><dd>" + CP.money(o.capitalGracia) + "</dd></div>" +
+          "<div><dt>Tasa efectiva mensual " + CP.help("Tasa efectiva mensual", CP_AYUDAS["v-tem"][1]) + "</dt><dd>" + o.tasaPeriodo.replace("TEM ", "") + "</dd></div>" +
+          '<div class="kv--accent"><dt>Cuota mensual</dt><dd>' + CP.money(o.cuota) + "</dd></div>";
+        $("op-sub").textContent = o.cuotas + " cuotas mensuales · compra " + o.fecha + " · primer vencimiento " + o.primerVenc;
+        $("rows").innerHTML = CPR.cronogramaRows(id);
+        $("t-int").setAttribute("data-label", "Interés total"); $("t-int").textContent = CP.money(t.interes, false);
+        $("t-amo").setAttribute("data-label", "Amortización total"); $("t-amo").textContent = CP.money(t.amort, false);
+        $("t-cuo").setAttribute("data-label", "Total a pagar"); $("t-cuo").textContent = CP.money(t.cuotas, false);
+      }
+      $("op").addEventListener("change", function () { show(this.value); });
+      show(sel);
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

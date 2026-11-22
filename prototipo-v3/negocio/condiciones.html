@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Condiciones de crédito · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+</head>
+<body data-role="negocio" data-page="condiciones" data-base="../">
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="panel.html">Inicio</a> / <a href="clientes.html">Clientes</a> / Condiciones de crédito</div>
+        <h1>Condiciones de crédito</h1>
+        <p>Define el cupo, el plazo, las tasas compensatoria y moratoria y el ciclo de corte y pago de cada cliente.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-main-r">
+      <form class="card" onsubmit="event.preventDefault()">
+        <div class="card__body">
+          <div class="form-grid">
+            <div class="field col-8"><label class="field__label" for="cc-cli">Cliente a configurar <i data-h="cc-cliente"></i></label><select class="select" id="cc-cli"></select></div>
+            <div class="field col-4"><span class="field__label">Situación actual</span><div class="row" id="cc-estado" style="height:40px"></div></div>
+          </div>
+
+          <div class="form-section mt-24">
+            <div class="form-section__head"><h3><span class="step">1</span>Cupo y plazo</h3></div>
+            <div class="form-grid">
+              <div class="field col-4"><label class="field__label" for="f-moneda">Moneda <i data-h="cc-moneda"></i></label><select class="select" id="f-moneda"><option value="PEN">Soles (PEN)</option><option value="USD">Dólares (USD)</option></select></div>
+              <div class="field col-4"><label class="field__label" for="f-limite">Límite de crédito <span class="req">*</span> <i data-h="cc-limite"></i></label><div class="input-group"><span class="input-group__addon">S/</span><input class="input num" id="f-limite" inputmode="decimal"></div></div>
+              <div class="field col-4"><label class="field__label" for="f-plazo">Plazo máximo <span class="req">*</span> <i data-h="cc-plazo"></i></label><div class="input-group"><input class="input num" id="f-plazo" inputmode="numeric"><span class="input-group__addon">cuotas</span></div></div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-section__head"><h3><span class="step">2</span>Tasa de interés compensatoria</h3><p>Año comercial de 360 días <i data-h="cc-30360"></i></p></div>
+            <div class="form-grid">
+              <div class="field col-3"><span class="field__label">Tipo de tasa <i data-h="cc-tipo"></i></span><div class="segmented" id="seg-tipo" role="group" aria-label="Tipo de tasa compensatoria"><button type="button" data-value="Efectiva">Efectiva</button><button type="button" data-value="Nominal">Nominal</button></div></div>
+              <div class="field col-3"><label class="field__label" for="f-tasa">Valor de la tasa <i data-h="cc-tasa"></i></label><div class="input-group"><input class="input num" id="f-tasa" inputmode="decimal"><span class="input-group__addon">%</span></div></div>
+              <div class="field col-3"><label class="field__label" for="f-periodo">Período de la tasa <i data-h="cc-periodo"></i></label><select class="select periodos" id="f-periodo"></select></div>
+              <div class="field col-3"><label class="field__label" for="f-capit">Capitalización <i data-h="cc-capit"></i></label><select class="select periodos" id="f-capit"></select><span class="field__hint" id="h-capit"></span></div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-section__head"><h3><span class="step">3</span>Tasa de interés moratoria</h3><p>Se aplica solo después del vencimiento y por separado</p></div>
+            <div class="form-grid">
+              <div class="field col-3"><span class="field__label">Tipo de tasa <i data-h="cc-tipo-mora"></i></span><div class="segmented" id="seg-mora" role="group" aria-label="Tipo de tasa moratoria"><button type="button" data-value="Efectiva">Efectiva</button><button type="button" data-value="Nominal">Nominal</button></div></div>
+              <div class="field col-3"><label class="field__label" for="f-mora">Tasa moratoria <i data-h="cc-mora"></i></label><div class="input-group"><input class="input num" id="f-mora" inputmode="decimal"><span class="input-group__addon">%</span></div></div>
+              <div class="field col-3"><label class="field__label" for="f-pmora">Período <i data-h="cc-periodo-mora"></i></label><select class="select periodos" id="f-pmora"></select></div>
+              <div class="field col-3"><label class="field__label" for="f-cmora">Capitalización <i data-h="cc-capit-mora"></i></label><select class="select periodos" id="f-cmora"></select><span class="field__hint" id="h-cmora"></span></div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-section__head"><h3><span class="step">4</span>Ciclo de facturación</h3></div>
+            <div class="form-grid">
+              <div class="field col-4"><label class="field__label" for="f-dcorte">Día de corte <span class="req">*</span> <i data-h="cc-dia-corte"></i></label><div class="input-group"><span class="input-group__addon">Día</span><input class="input num" id="f-dcorte" inputmode="numeric"><span class="input-group__addon">de cada mes</span></div></div>
+              <div class="field col-4"><label class="field__label" for="f-hcorte">Hora de corte <span class="req">*</span> <i data-h="cc-hora-corte"></i></label><input class="input" id="f-hcorte" type="time"></div>
+              <div class="field col-4"><label class="field__label" for="f-dpago">Día de pago <span class="req">*</span> <i data-h="cc-dia-pago"></i></label><div class="input-group"><span class="input-group__addon">Día</span><input class="input num" id="f-dpago" inputmode="numeric"><span class="input-group__addon">mes siguiente</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card__foot">
+          <button type="button" class="btn btn--secondary" onclick="location.reload()">Descartar cambios</button>
+          <button type="button" class="btn btn--primary" data-toast="Condiciones guardadas. Se aplicarán a las nuevas ventas del cliente."><i data-i="check"></i>Guardar condiciones</button>
+        </div>
+      </form>
+
+      <aside class="stack">
+        <div class="card card--dark summary">
+          <div class="summary__title">Resumen de condiciones</div>
+          <div class="summary__amount" id="r-limite"></div>
+          <div class="subtle">Límite de crédito autorizado</div>
+          <ul class="summary__list" id="r-lista"></ul>
+          <p class="summary__note">Las conversiones de tasa (nominal → efectiva y entre períodos) se realizan con 7 decimales y año comercial de 360 días.</p>
+        </div>
+        <div class="card">
+          <div class="card__head"><h3>¿Cómo funciona el ciclo?</h3></div>
+          <div class="card__body" style="font-size:13px">
+            <ul class="activity">
+              <li><span class="activity__icon activity__icon--info"><i data-i="cart"></i></span><div class="activity__text"><b>Compras hasta el corte</b><br>Entran al ciclo las compras registradas hasta el día <span class="r-dc"></span> a las <span class="r-hc"></span>.</div></li>
+              <li><span class="activity__icon activity__icon--info"><i data-i="corte"></i></span><div class="activity__text"><b>Corte</b><br>Se genera el listado de pago con las compras en orden cronológico y sus intereses.</div></li>
+              <li><span class="activity__icon activity__icon--ok"><i data-i="calendar"></i></span><div class="activity__text"><b>Pago</b><br>Vence el día <span class="r-dp"></span> del mes siguiente. Después se genera interés moratorio.</div></li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="../js/data.js"></script>
+  <script src="../js/marca.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/ayudas.js"></script>
+  <script src="../js/render.js"></script>
+  <script>
+    (function () {
+      var D = CP_DATA, $ = function (id) { return document.getElementById(id); };
+      var PER = ["Diario", "Quincenal", "Mensual", "Bimestral", "Trimestral", "Cuatrimestral", "Semestral", "Anual"];
+      var DIAS = { Diario: 1, Quincenal: 15, Mensual: 30, Bimestral: 60, Trimestral: 90, Cuatrimestral: 120, Semestral: 180, Anual: 360 };
+      document.querySelectorAll(".periodos").forEach(function (s) {
+        s.innerHTML = '<option value="—">No aplica</option>' + PER.map(function (p) { return '<option value="' + p + '">' + p + " (" + DIAS[p] + (DIAS[p] === 1 ? " día" : " días") + ")</option>"; }).join("");
+      });
+      var params = new URLSearchParams(location.search);
+      var sel = params.get("cliente") || "CLI-001";
+      $("cc-cli").innerHTML = CPR.clienteOptions(sel, false);
+
+      function seg(id, v) { document.querySelectorAll("#" + id + " button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-value") === v)); }); }
+      function capitState(tipo, selId, hintId) {
+        var nominal = tipo === "Nominal";
+        $(selId).disabled = !nominal;
+        $(hintId).textContent = nominal ? "Obligatoria para tasa nominal" : "No aplica a tasa efectiva";
+        $(selId).closest(".field").style.opacity = nominal ? 1 : .6;
+      }
+      function load(id) {
+        var c = CPR.cliente(id), k = c.cond;
+        $("cc-estado").innerHTML = CP.badge(c.estado) + " " + CP.badge(c.situacion);
+        $("f-moneda").value = k.moneda; $("f-limite").value = CP.money(k.limite, false); $("f-plazo").value = k.plazo;
+        seg("seg-tipo", k.tipoTasa); $("f-tasa").value = k.tasa; $("f-periodo").value = k.periodo; $("f-capit").value = k.capit;
+        seg("seg-mora", k.tipoMora); $("f-mora").value = k.mora; $("f-pmora").value = k.periodoMora; $("f-cmora").value = k.capitMora;
+        $("f-dcorte").value = k.diaCorte; $("f-hcorte").value = k.horaCorte; $("f-dpago").value = k.diaPago;
+        capitState(k.tipoTasa, "f-capit", "h-capit"); capitState(k.tipoMora, "f-cmora", "h-cmora");
+        $("r-limite").textContent = CP.money(k.limite);
+        var tasa = (k.tipoTasa === "Nominal" ? "TN" : "TE") + (k.periodo === "Anual" ? "A " : " " + k.periodo.toLowerCase() + " ") + (+k.tasa).toFixed(2) + " %" + (k.capit !== "—" ? " · cap. " + k.capit.toLowerCase() : "");
+        var mora = (k.tipoMora === "Nominal" ? "Nominal " : "Efectiva ") + (+k.mora).toFixed(2) + " % " + k.periodoMora.toLowerCase() + (k.capitMora !== "—" ? " · cap. " + k.capitMora.toLowerCase() : "");
+        $("r-lista").innerHTML =
+          "<li><span>Plazo máximo</span><span>" + k.plazo + " cuotas</span></li>" +
+          "<li><span>Tasa compensatoria</span><span>" + tasa + "</span></li>" +
+          "<li><span>Tasa moratoria</span><span>" + mora + "</span></li>" +
+          "<li><span>Corte</span><span>Día " + k.diaCorte + " · " + k.horaCorte + "</span></li>" +
+          "<li><span>Pago</span><span>Día " + k.diaPago + " del mes siguiente</span></li>" +
+          "<li><span>Crédito disponible</span><span>" + (c.estado === "Activo" ? CP.money(c.disponible) : "—") + "</span></li>";
+        document.querySelectorAll(".r-dc").forEach(function (e) { e.textContent = k.diaCorte; });
+        document.querySelectorAll(".r-hc").forEach(function (e) { e.textContent = k.horaCorte; });
+        document.querySelectorAll(".r-dp").forEach(function (e) { e.textContent = k.diaPago; });
+      }
+      $("cc-cli").addEventListener("change", function () { load(this.value); });
+      $("seg-tipo").addEventListener("change", function (e) { capitState(e.detail, "f-capit", "h-capit"); });
+      $("seg-mora").addEventListener("change", function (e) { capitState(e.detail, "f-cmora", "h-cmora"); });
+      load(sel);
+    })();
+  </script>
+  <script src="../js/layout.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ prioridad sobre el archivo.
 """
 
 import os
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
@@ -52,3 +53,67 @@ def url_base_datos(pruebas: bool = False) -> str:
     puerto = os.environ.get("POSTGRES_PORT", "5433")
     base = os.environ.get("POSTGRES_TEST_DB", "creditpyme_pruebas") if pruebas else _requerida("POSTGRES_DB")
     return f"postgresql+psycopg://{usuario}:{clave}@{host}:{puerto}/{base}"
+
+
+ENTORNOS = ("desarrollo", "pruebas", "produccion")
+LONGITUD_MINIMA_SECRETO = 32
+
+
+# Textos de ejemplo conocidos que nunca deben aceptarse como secreto (auditoría A2 de 2B-1).
+MARCADORES_PROHIBIDOS = ("reemplace", "cambie", "secreto", "secret", "changeme", "ejemplo", "example")
+VARIEDAD_MINIMA_SECRETO = 16
+
+
+def validar_secreto(secreto: str) -> None:
+    """Exige un secreto largo, variado y que no sea un texto de ejemplo.
+
+    No mide la aleatoriedad real (imposible a partir del texto); impide los errores
+    habituales: dejar el valor de la plantilla, usar una palabra o repetir caracteres.
+    Genérelo con ``secrets.token_urlsafe(48)``.
+    """
+    if not isinstance(secreto, str) or len(secreto) < LONGITUD_MINIMA_SECRETO:
+        raise RuntimeError(f"CREDITPYME_JWT_SECRETO debe tener al menos {LONGITUD_MINIMA_SECRETO} caracteres")
+    if any(m in secreto.lower() for m in MARCADORES_PROHIBIDOS):
+        raise RuntimeError("CREDITPYME_JWT_SECRETO parece un texto de ejemplo; genere un secreto aleatorio")
+    if len(set(secreto)) < VARIEDAD_MINIMA_SECRETO:
+        raise RuntimeError("CREDITPYME_JWT_SECRETO tiene muy poca variedad de caracteres; genere uno aleatorio")
+
+
+@dataclass(frozen=True)
+class Configuracion:
+    """Ajustes de la API. Ningún secreto tiene valor por defecto."""
+
+    url_base_datos: str
+    jwt_secreto: str = field(repr=False)
+    jwt_minutos: int = 30
+    entorno: str = "desarrollo"
+    cors_origenes: tuple[str, ...] = ()
+    emisor: str = "creditpyme"
+    audiencia: str = "creditpyme-api"
+    login_max_fallos: int = 5           # por correo, dentro de la ventana
+    login_max_fallos_ip: int = 20       # por IP de origen
+    login_ventana_segundos: int = 900   # 15 minutos
+
+    def __post_init__(self) -> None:
+        if self.entorno not in ENTORNOS:
+            raise RuntimeError(f"CREDITPYME_ENTORNO debe ser uno de {ENTORNOS}")
+        validar_secreto(self.jwt_secreto)
+        if not 1 <= self.jwt_minutos <= 24 * 60:
+            raise RuntimeError("CREDITPYME_JWT_MINUTOS debe estar entre 1 y 1440")
+
+    @property
+    def documentacion_visible(self) -> bool:
+        """OpenAPI (/docs, /redoc, /openapi.json) solo fuera de producción."""
+        return self.entorno != "produccion"
+
+    @classmethod
+    def desde_entorno(cls) -> "Configuracion":
+        _cargar_env()
+        origenes = tuple(o.strip() for o in os.environ.get("CREDITPYME_CORS_ORIGENES", "").split(",") if o.strip())
+        return cls(
+            url_base_datos=url_base_datos(),
+            jwt_secreto=_requerida("CREDITPYME_JWT_SECRETO"),
+            jwt_minutos=int(os.environ.get("CREDITPYME_JWT_MINUTOS", "30")),
+            entorno=os.environ.get("CREDITPYME_ENTORNO", "desarrollo"),
+            cors_origenes=origenes,
+        )

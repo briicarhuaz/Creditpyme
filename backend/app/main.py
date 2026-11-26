@@ -1,0 +1,74 @@
+"""Aplicación FastAPI de CreditPyme.
+
+Ejecución en desarrollo (desde backend/, con PostgreSQL en marcha y el .env):
+
+    .venv/Scripts/python -m uvicorn app.main:crear_app --factory --host 127.0.0.1 --port 8000
+
+Documentación OpenAPI en desarrollo: http://127.0.0.1:8000/docs
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.errores import registrar_manejadores
+from app.api.rutas import autenticacion, perfiles, salud
+from app.config import Configuracion
+from app.db.sesion import crear_fabrica_sesiones, crear_motor
+from app.seguridad.limitador import LimitadorIntentos
+
+VERSION = "0.2.0"
+
+
+def crear_app(config: Configuracion | None = None) -> FastAPI:
+    config = config or Configuracion.desde_entorno()
+    motor = crear_motor(url=config.url_base_datos)
+
+    @asynccontextmanager
+    async def ciclo_de_vida(_: FastAPI):
+        yield
+        motor.dispose()
+
+    documentacion = config.documentacion_visible
+    app = FastAPI(
+        title="CreditPyme API",
+        version=VERSION,
+        description="API de CreditPyme (Hito 2). Autenticación por token Bearer.",
+        docs_url="/docs" if documentacion else None,
+        redoc_url="/redoc" if documentacion else None,
+        openapi_url="/openapi.json" if documentacion else None,
+        lifespan=ciclo_de_vida,
+    )
+    app.state.config = config
+    app.state.motor = motor
+    app.state.fabrica_sesiones = crear_fabrica_sesiones(motor)
+    app.state.limitador = LimitadorIntentos(
+        max_fallos=config.login_max_fallos, max_fallos_ip=config.login_max_fallos_ip,
+        ventana_segundos=config.login_ventana_segundos,
+    )
+
+    if config.cors_origenes:
+        # Preparado para el frontend: token en la cabecera Authorization, sin cookies.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(config.cors_origenes),
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    @app.middleware("http")
+    async def cabeceras_de_seguridad(request: Request, siguiente):
+        respuesta = await siguiente(request)
+        respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
+        respuesta.headers.setdefault("Cache-Control", "no-store")
+        return respuesta
+
+    registrar_manejadores(app)
+    app.include_router(salud.router)
+    app.include_router(autenticacion.router)
+    app.include_router(perfiles.plataforma)
+    app.include_router(perfiles.negocio)
+    app.include_router(perfiles.cliente)
+    return app

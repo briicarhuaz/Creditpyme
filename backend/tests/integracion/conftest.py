@@ -103,6 +103,40 @@ def motor():
 
 
 @pytest.fixture
+def entorno_api(motor):
+    """API sobre la base de pruebas, dentro de una transacción que se revierte al terminar.
+
+    La API y la prueba comparten una conexión: los COMMIT de cada petición se
+    convierten en puntos de guardado, de modo que la prueba ve lo que la API
+    confirmó y nada sobrevive a la prueba.
+    """
+    import secrets
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy.orm import sessionmaker
+
+    from app.config import Configuracion
+    from app.main import crear_app
+
+    conexion = motor.connect()
+    transaccion = conexion.begin()
+    config = Configuracion(url_base_datos=motor.url.render_as_string(hide_password=False),
+                           jwt_secreto=secrets.token_urlsafe(48), entorno="pruebas")
+    app = crear_app(config)
+    app.state.fabrica_sesiones = sessionmaker(bind=conexion, join_transaction_mode="create_savepoint",
+                                              expire_on_commit=False)
+    s = Session(bind=conexion, join_transaction_mode="create_savepoint", expire_on_commit=False)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as http:
+            yield SimpleNamespace(http=http, sesion=s, config=config, app=app)
+    finally:
+        s.close()
+        transaccion.rollback()
+        conexion.close()
+
+
+@pytest.fixture
 def sesion(motor):
     """Sesión dentro de una transacción que se revierte al terminar cada prueba."""
     conexion = motor.connect()

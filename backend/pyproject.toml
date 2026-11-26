@@ -1,17 +1,21 @@
 [project]
 name = "creditpyme-backend"
 version = "0.1.0"
-description = "Backend de CreditPyme (Hito 2): motor financiero y persistencia"
+description = "Backend de CreditPyme (Hito 2): motor financiero, persistencia y API"
 requires-python = ">=3.11"
 dependencies = [
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13",
     "psycopg[binary]>=3.2",
     "tzdata>=2024.1",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "argon2-cffi>=23.1",
+    "PyJWT>=2.8",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "httpx>=0.27"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

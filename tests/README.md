@@ -11,4 +11,4 @@ La URL puede ser la del servidor local (`http://127.0.0.1:8731/prototipo-v3/`) o
 
 ## Hito 2
 
-Aquí se agregarán las pruebas unitarias del cálculo financiero, usando como valores esperados los casos de prueba verificados del Hito 1 (ver [`../docs/requisitos/`](../docs/requisitos/)), y las pruebas de integración de la API.
+Las pruebas unitarias del motor financiero están en [`../backend/tests/`](../backend/tests/), junto al código que prueban, y usan como valores esperados los casos verificados del Hito 1. Instrucciones en [`../backend/README.md`](../backend/README.md#ejecutar-las-pruebas). Las pruebas de integración de la API se agregarán en la fase siguiente.

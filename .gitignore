@@ -28,6 +28,12 @@ build/
 __pycache__/
 *.log
 
+# Entornos virtuales y cachés de Python
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
 # Temporales del sistema y de Office
 ~$*
 *.tmp

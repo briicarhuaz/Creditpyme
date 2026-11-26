@@ -1,0 +1,35 @@
+# Entorno local de desarrollo de CreditPyme: PostgreSQL 16 con datos persistentes.
+# Las credenciales se leen del archivo .env (no versionado); copie .env.example a .env.
+#
+#   docker compose up -d        inicia la base de datos
+#   docker compose down         la detiene (los datos se conservan en el volumen)
+#   docker compose down -v      la detiene y BORRA los datos
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: creditpyme-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB en .env}
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB:-creditpyme_pruebas}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # Solo escucha en el equipo local, no en la red.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - creditpyme-pgdata:/var/lib/postgresql/data
+      - ./database/docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  creditpyme-pgdata:
+    name: creditpyme-pgdata

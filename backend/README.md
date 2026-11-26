@@ -1,6 +1,6 @@
 # Backend (Hito 2)
 
-> **Estado:** fase 1 implementada — **motor financiero** con pruebas automatizadas. La API REST (FastAPI), la base de datos (PostgreSQL con SQLAlchemy y Alembic) y la autenticación se implementarán en las fases siguientes.
+> **Estado:** fase 1 (**motor financiero**) y fase 2A (**persistencia**: PostgreSQL 16 en Docker, modelos SQLAlchemy 2 en `app/db/` y migraciones Alembic en [`../database/migrations/`](../database/migrations/)) implementadas con pruebas automatizadas. La API REST (FastAPI) y la autenticación se implementarán en las fases siguientes. El diseño de la base de datos está explicado en [`../database/README.md`](../database/README.md).
 
 Responsabilidades previstas del backend (ver [`../docs/arquitectura/`](../docs/arquitectura/)):
 
@@ -43,4 +43,6 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
-Las pruebas (`tests/`) usan como valores esperados los casos verificados del Hito 1 (`tests/casos_hito1.py`): TEA-01 a TEA-05, TN-01 a TN-04, la tabla 30/360 y los casos límite de fechas FL-1 a FL-6. Comprueban los resultados finales, los pasos intermedios (días, tasas, capital tras la gracia) y cada fila de los cronogramas.
+Las pruebas de integración (`tests/integracion/`, marcador `integracion`) necesitan PostgreSQL (`docker compose up -d` y el archivo `.env`, ver [`../database/README.md`](../database/README.md)); si la base no responde se omiten. Usan la base `creditpyme_pruebas`, que vacían al empezar, y nunca la de desarrollo. Para ejecutar solo el motor: `pytest -m "not integracion"`. Para exigir la integración (fallar si no hay base de datos): `CREDITPYME_INTEGRACION_OBLIGATORIA=1`.
+
+Las pruebas del motor (`tests/`) usan como valores esperados los casos verificados del Hito 1 (`tests/casos_hito1.py`): TEA-01 a TEA-05, TN-01 a TN-04, la tabla 30/360 y los casos límite de fechas FL-1 a FL-6. Comprueban los resultados finales, los pasos intermedios (días, tasas, capital tras la gracia) y cada fila de los cronogramas.

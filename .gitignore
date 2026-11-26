@@ -11,6 +11,8 @@
 !/backend/
 !/database/
 !/tests/
+!/docker-compose.yml
+!/.env.example
 
 # Credenciales y variables de entorno
 .env

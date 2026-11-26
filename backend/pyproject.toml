@@ -1,9 +1,14 @@
 [project]
 name = "creditpyme-backend"
 version = "0.1.0"
-description = "Backend de CreditPyme (Hito 2): motor financiero"
+description = "Backend de CreditPyme (Hito 2): motor financiero y persistencia"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+    "tzdata>=2024.1",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -12,3 +17,4 @@ dev = ["pytest>=8"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra --strict-markers"
+markers = ["integracion: requiere PostgreSQL en ejecución (docker compose up -d)"]

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import Configuracion
 from app.db.modelos import Usuario
 from app.servicios.auditoria import denegar_con_auditoria, rechazo_auditado
+from app.servicios.reloj import Reloj
 from app.seguridad.tokens import TokenInvalido, decodificar
 
 from .contexto import AccesoDenegado, Contexto, resolver_contexto
@@ -32,6 +33,11 @@ _portador = HTTPBearer(auto_error=False, description="Token obtenido en POST /au
 
 def obtener_config(request: Request) -> Configuracion:
     return request.app.state.config
+
+
+def obtener_reloj(request: Request) -> Reloj:
+    """Devuelve el reloj configurado en la aplicación."""
+    return request.app.state.reloj
 
 
 def obtener_sesion(request: Request) -> Iterator[Session]:

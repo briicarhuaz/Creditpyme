@@ -17,11 +17,12 @@ from app.api.rutas import autenticacion, cliente, medios, negocio, plataforma, s
 from app.config import Configuracion
 from app.db.sesion import crear_fabrica_sesiones, crear_motor
 from app.seguridad.limitador import LimitadorIntentos
+from app.servicios.reloj import Reloj, RelojSistema
 
 VERSION = "0.3.0"
 
 
-def crear_app(config: Configuracion | None = None) -> FastAPI:
+def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -> FastAPI:
     config = config or Configuracion.desde_entorno()
     motor = crear_motor(url=config.url_base_datos)
 
@@ -41,6 +42,7 @@ def crear_app(config: Configuracion | None = None) -> FastAPI:
         lifespan=ciclo_de_vida,
     )
     app.state.config = config
+    app.state.reloj = reloj or RelojSistema()
     app.state.motor = motor
     app.state.fabrica_sesiones = crear_fabrica_sesiones(motor)
     app.state.limitador = LimitadorIntentos(

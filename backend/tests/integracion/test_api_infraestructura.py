@@ -9,6 +9,8 @@ from sqlalchemy import text
 from app.config import Configuracion
 from app.main import crear_app
 
+from .conftest import cabeza_migraciones
+
 pytestmark = pytest.mark.integracion
 
 
@@ -22,7 +24,7 @@ def test_conectividad_real_http_fastapi_sqlalchemy_postgresql(motor):
     with TestClient(app) as http:
         r = http.get("/salud")
     assert r.status_code == 200
-    assert r.json() == {"estado": "ok", "base_datos": "ok", "version_esquema": "0002"}
+    assert r.json() == {"estado": "ok", "base_datos": "ok", "version_esquema": cabeza_migraciones()}
     with motor.connect() as c:
         assert c.execute(text("SELECT current_database()")).scalar() == app.state.motor.url.database
 

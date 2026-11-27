@@ -6,11 +6,11 @@ recurso de otro negocio responde 404 y se audita como ACCESO_DENEGADO.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Request, status
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.contexto import Contexto
-from app.api.dependencias import SESION, obtener_config, solo_negocio
+from app.api.dependencias import SESION, obtener_config, obtener_reloj, solo_negocio
 from app.api.errores import ErrorApi, no_encontrado
 from app.api.esquemas import (
     ClienteResumen,
@@ -21,17 +21,48 @@ from app.api.esquemas import (
     EntradaPortal,
     EntradaProducto,
     EntradaProductoCambios,
+    EntradaVenta,
     NegocioResumen,
     SalidaCondicion,
     SalidaPortal,
     SalidaProducto,
+    SalidaVenta,
 )
 from app.config import Configuracion
-from app.servicios import catalogo, clientes, condiciones
+from app.servicios import catalogo, clientes, condiciones, ventas
+from app.servicios.reloj import Reloj
 
 router = APIRouter(prefix="/negocio", tags=["administrador de negocio"])
 IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
 Estado = Literal["ACTIVO", "INACTIVO"]
+
+
+# ---------------- Ventas ----------------
+
+@router.post("/ventas", response_model=SalidaVenta, status_code=status.HTTP_201_CREATED,
+             responses={200: {"model": SalidaVenta}}, summary="Registrar una venta al crédito")
+def crear_venta(datos: EntradaVenta, request: Request, response: Response,
+                clave: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=64,
+                                             pattern=r"^[A-Za-z0-9_-]+$")],
+                ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION,
+                reloj: Reloj = Depends(obtener_reloj)):
+    venta, repetida = ventas.crear(sesion, request, ctx, datos.model_dump(), clave, reloj)
+    if repetida:
+        response.status_code = status.HTTP_200_OK
+    return ventas.presentar(sesion, venta, repetida)
+
+
+@router.get("/ventas", response_model=list[SalidaVenta], summary="Ventas del propio negocio")
+def listar_ventas(id_cliente: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+                  estado: Literal["VIGENTE", "CANCELADA", "RECHAZADA"] | None = None,
+                  ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    return ventas.listar(sesion, ctx, id_cliente, estado)
+
+
+@router.get("/ventas/{id_venta}", response_model=SalidaVenta, summary="Una venta del propio negocio")
+def obtener_venta(id_venta: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                  sesion: Session = SESION):
+    return ventas.presentar(sesion, ventas.obtener_propia(sesion, request, ctx, id_venta))
 
 
 @router.get("/actual", response_model=NegocioResumen, summary="Negocio que administra la sesión")

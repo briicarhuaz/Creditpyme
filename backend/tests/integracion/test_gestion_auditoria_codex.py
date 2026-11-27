@@ -23,7 +23,7 @@ from app.servicios.auditoria import rechazo_auditado
 
 from .api_datos import CLAVE, _HASH, poblar
 from .api_util import TEMPORAL, auditoria, iniciar
-from .conftest import migrar, revertir, vaciar_esquema
+from .conftest import cabeza_migraciones, migrar, revertir, vaciar_esquema
 from .test_gestion_catalogo_transacciones import JPEG, png_minimo
 from .test_gestion_clientes_condiciones import TEA_01
 
@@ -80,7 +80,8 @@ def test_migracion_0002_sobre_datos_existentes_y_sus_protecciones(motor):
                     "'CAMBIO_CLAVE', '{}'::jsonb FROM usuario LIMIT 1")
         with pytest.raises(Exception, match="no puede revertirse"):
             revertir(motor, "0001")
-        assert _sql(motor, "SELECT version_num FROM alembic_version").scalar() == "0002"
+        # La bajada completa se revierte en una sola transacción: la versión sigue siendo la cabeza.
+        assert _sql(motor, "SELECT version_num FROM alembic_version").scalar() == cabeza_migraciones()
 
         # Con dos negocios ACTIVOS para un mismo administrador, 0002 se detiene sin tocar los datos.
         vaciar_esquema(motor)

@@ -65,6 +65,12 @@ def configuracion_alembic(conexion) -> Config:
     return cfg
 
 
+def cabeza_migraciones() -> str:
+    """Revisión «head» del repositorio de migraciones (evita fijar la versión en las pruebas)."""
+    from alembic.script import ScriptDirectory
+    return ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_current_head()
+
+
 def vaciar_esquema(motor) -> None:
     with motor.begin() as conexion:
         comprobar_base_de_pruebas(conexion.execute(text("SELECT current_database()")).scalar())

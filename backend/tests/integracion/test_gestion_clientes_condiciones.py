@@ -326,9 +326,8 @@ def test_tasas_nominales_y_cuatrimestral_validas(entorno_api, esc, admin_a):
     assert (c["moneda"], c["frecuencia_capitalizacion"], c["periodo_tasa_moratoria"]) == ("USD", "TRIMESTRAL", "CUATRIMESTRAL")
 
 
-def test_cambio_de_moneda_no_se_restringe_en_esta_fase(entorno_api, esc, admin_a):
-    """C1 de 2B-2: restringir el cambio de moneda con deuda sería una regla financiera nueva (decisión 5).
-    Se deja documentado como pendiente para la fase de ventas; hoy una versión en USD se registra."""
+def test_cambio_de_moneda_con_deuda_se_bloquea(entorno_api, esc, admin_a):
+    """2B-3: la deuda pendiente impide cambiar de moneda, sin cerrar la condición vigente."""
     http, s = entorno_api.http, entorno_api.sesion
     url = f"/negocio/clientes/{esc.cliente_a2.id_cliente}/condiciones"
     c1 = http.post(url, headers=admin_a, json=TEA_01).json()
@@ -340,9 +339,13 @@ def test_cambio_de_moneda_no_se_restringe_en_esta_fase(entorno_api, esc, admin_a
                                [(prod, D("1"))], "UNICO", datetime(2026, 9, 5, 10, 0))
     s.commit()
     r = http.post(url, headers=admin_a, json={**TEA_01, "moneda": "USD"})
-    assert r.status_code == 201 and r.json()["moneda"] == "USD"
+    assert (r.status_code, r.json()["error"]["codigo"]) == (409, "CAMBIO_DE_MONEDA_CON_DEUDA")
+    hist = http.get(url, headers=admin_a).json()
+    assert len(hist) == 1 and hist[0]["estado_condicion"] == "ACTIVA"
+    assert hist[0]["fecha_fin_vigencia"] is None and hist[0]["moneda"] == "PEN"
     s.expire_all()
     assert s.get(Venta, venta.id_venta).id_condicion == c1["id_condicion"]   # la venta conserva su versión en PEN
+    assert http.post(url, headers=admin_a, json=TEA_01).status_code == 201
 
 
 def test_el_cliente_ve_su_condicion_y_no_la_de_otro(entorno_api, esc, admin_a):

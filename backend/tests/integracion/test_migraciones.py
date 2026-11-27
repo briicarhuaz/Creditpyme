@@ -8,7 +8,7 @@ from sqlalchemy import inspect, text
 from app.db import modelos
 from app.db.base import Base
 
-from .conftest import migrar, revertir, vaciar_esquema
+from .conftest import cabeza_migraciones, migrar, revertir, vaciar_esquema
 
 pytestmark = pytest.mark.integracion
 
@@ -36,7 +36,7 @@ def test_migracion_desde_base_vacia_bajada_y_subida(motor):
     migrar(motor)
     assert _tablas(motor) == ESPERADAS
     with motor.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == cabeza_migraciones()
 
 
 def test_modelos_y_migracion_coinciden(motor):

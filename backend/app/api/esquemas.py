@@ -289,3 +289,66 @@ class SalidaSalud(Esquema):
     estado: str
     base_datos: str
     version_esquema: str | None
+
+
+# ---------------- Ventas al crédito ----------------
+
+class EntradaItemVenta(Esquema):
+    id_producto: int = Field(gt=0, le=2**63 - 1)
+    cantidad: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+
+
+class EntradaVenta(Esquema):
+    id_cliente: int = Field(gt=0, le=2**63 - 1)
+    items: list[EntradaItemVenta] = Field(min_length=1)
+    modalidad: Literal["UNICO", "CUOTAS"]
+    numero_cuotas: int | None = Field(default=None, ge=1, le=36)
+
+    @model_validator(mode="after")
+    def _items_y_cuotas(self):
+        ids = [item.id_producto for item in self.items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("no se admite id_producto repetido")
+        if self.modalidad == "CUOTAS" and self.numero_cuotas is None:
+            raise ValueError("la venta en cuotas requiere numero_cuotas")
+        if self.modalidad == "UNICO" and self.numero_cuotas not in (None, 1):
+            raise ValueError("el pago único solo admite una cuota")
+        return self
+
+
+class SalidaDetalleVenta(Esquema):
+    id_producto: int
+    cantidad: Decimal
+    precio_unitario: Decimal
+    subtotal: Decimal
+
+
+class SalidaObligacionVenta(Esquema):
+    numero_cuota: int
+    fecha_vencimiento: date
+    saldo_inicial: Decimal
+    interes_compensatorio: Decimal
+    amortizacion: Decimal
+    monto_total: Decimal
+    saldo_pendiente: Decimal
+    estado: str
+
+
+class SalidaVenta(Esquema):
+    id_venta: int
+    id_cliente: int
+    modalidad_financiamiento: str
+    num_cuotas: int
+    monto_venta: Decimal
+    monto_financiado: Decimal
+    tasa_aplicada: Decimal
+    dias_gracia: int
+    fecha_hora_venta: datetime
+    fecha_corte_ciclo: datetime
+    fecha_pago_ciclo: date
+    estado: str
+    detalles: list[SalidaDetalleVenta]
+    obligaciones: list[SalidaObligacionVenta]
+    credito_utilizado: Decimal
+    credito_disponible: Decimal
+    repetida: bool

@@ -32,6 +32,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CHAR,
     CheckConstraint,
     Date,
     ForeignKey,
@@ -338,6 +339,7 @@ class Venta(Base):
 
     __tablename__ = "venta"
     __table_args__ = (
+        UniqueConstraint("id_negocio", "clave_idempotencia"),
         UniqueConstraint("id_negocio", "id_venta"),
         UniqueConstraint("id_negocio", "id_cliente", "id_venta"),  # destino de la cadena de deuda del cliente
         ForeignKeyConstraint(
@@ -364,6 +366,8 @@ class Venta(Base):
     )
 
     id_venta: Mapped[int] = clave_primaria()
+    clave_idempotencia: Mapped[str | None] = mapped_column(String(64))
+    huella_solicitud: Mapped[str | None] = mapped_column(CHAR(64))
     id_negocio: Mapped[int] = mapped_column(BigInteger, ForeignKey("negocio.id_negocio"))
     id_cliente: Mapped[int] = mapped_column(BigInteger)
     id_condicion: Mapped[int] = mapped_column(BigInteger, index=True)

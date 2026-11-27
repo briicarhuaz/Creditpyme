@@ -13,9 +13,8 @@ Reglas:
   ``trg_condicion_inmutable`` (migración 0002) lo garantiza en la base.
 - El cierre de la versión anterior se audita como MODIFICACION y la nueva como ALTA,
   en la misma transacción.
-- Cambio de moneda con deuda pendiente: NO se restringe aquí (sería una regla
-  financiera nueva, excluida de 2B-2 por la decisión 5). Queda pendiente para la
-  fase de ventas (2B-3), donde existirán obligaciones reales.
+- Cambio de moneda: se bloquea mientras existan obligaciones sin pagar
+  (decisión del responsable del proyecto para 2B-3).
 """
 
 from datetime import time
@@ -26,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi
-from app.db.modelos import Cliente, CondicionCredito
+from app.db.modelos import Cliente, CondicionCredito, ObligacionPago
 from app.finanzas import CondicionCredito as CondicionMotor
 from app.finanzas import Tasa, TipoTasa
 
@@ -66,7 +65,16 @@ def historial(sesion: Session, ficha: Cliente) -> list[CondicionCredito]:
 
 def registrar_condicion(sesion: Session, request: Request, ctx: Contexto, ficha: Cliente, datos: dict) -> CondicionCredito:
     motor = validar(datos)
+    # Mismo bloqueo que las ventas: la moneda no cambia mientras se crea deuda.
+    sesion.refresh(ficha, with_for_update=True)
     anterior = vigente(sesion, ficha)
+    if anterior is not None and anterior.moneda != motor.moneda and sesion.scalar(
+            select(ObligacionPago.id_obligacion).where(
+                ObligacionPago.id_negocio == ctx.negocio.id_negocio,
+                ObligacionPago.id_cliente == ficha.id_cliente,
+                ObligacionPago.estado != "PAGADA").limit(1)) is not None:
+        raise ErrorApi(409, "CAMBIO_DE_MONEDA_CON_DEUDA",
+                       "No se puede cambiar la moneda mientras existan obligaciones pendientes.")
     if anterior is not None:
         sesion.refresh(anterior, with_for_update=True)  # dos altas simultáneas no cierran la misma versión
         if anterior.estado_condicion != "ACTIVA":

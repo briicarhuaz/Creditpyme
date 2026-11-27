@@ -14,14 +14,42 @@ from app.api.dependencias import SESION, obtener_reloj, solo_cliente
 from app.api.errores import no_encontrado
 from app.api.esquemas import (
     ClienteResumen, EstadoObligacion, Invitacion, SalidaCondicion, SalidaHistorialPago, SalidaObligaciones,
+    SalidaEstadoCuenta, SalidaEstadoCuentaResumen, SalidaMovimiento,
 )
-from app.db.modelos import Cliente, Negocio
-from app.servicios import clientes, condiciones, pagos
+from app.db.modelos import Cliente, EstadoCuenta, Negocio
+from app.servicios import clientes, condiciones, cortes, pagos
 from app.servicios.auditoria import denegar_con_auditoria
 from app.servicios.reloj import Reloj
 
 router = APIRouter(prefix="/cliente", tags=["cliente"])
 IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
+
+
+@router.get("/estados-cuenta", response_model=list[SalidaEstadoCuentaResumen], summary="Estados de cuenta propios")
+def mis_estados_cuenta(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+                       ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+    filas = [estado for ficha in pagos.cuentas_propias(ctx, id_negocio) for estado in cortes.historial(sesion, ficha)]
+    return sorted(filas, key=lambda e: (e.fecha_corte, e.id_estado_cuenta), reverse=True)
+
+
+@router.get("/estados-cuenta/{id_estado_cuenta}", response_model=SalidaEstadoCuenta,
+            summary="Estado de cuenta propio con su detalle al corte")
+def mi_estado_cuenta(id_estado_cuenta: IdRegistro,
+                     id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+                     ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+    cuentas = pagos.cuentas_propias(ctx, id_negocio)
+    estado = sesion.get(EstadoCuenta, id_estado_cuenta)
+    if estado is not None and any((c.id_negocio, c.id_cliente) == (estado.id_negocio, estado.id_cliente)
+                                  for c in cuentas):
+        return estado
+    raise no_encontrado("estado de cuenta")
+
+
+@router.get("/movimientos", response_model=list[SalidaMovimiento], summary="Cuenta corriente de las cuentas propias")
+def mis_movimientos(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+                     ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+    filas = [m for ficha in pagos.cuentas_propias(ctx, id_negocio) for m in cortes.movimientos(sesion, ficha)]
+    return sorted(filas, key=lambda m: (m.fecha, m.id_movimiento))
 
 
 @router.get("/obligaciones", response_model=list[SalidaObligaciones],

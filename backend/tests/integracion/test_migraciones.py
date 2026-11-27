@@ -58,7 +58,9 @@ def test_restricciones_e_indices_creados(motor):
     assert conteo["f"] == 21           # claves foráneas (simples y compuestas; 0002 añade id_usuario_invitado)
     assert conteo["c"] >= 70           # restricciones CHECK
     assert disparadores == {"trg_auditoria_sin_cambios", "trg_auditoria_sin_truncate",
-                            "trg_condicion_inmutable", "trg_condicion_sin_truncate"}
+                            "trg_condicion_inmutable", "trg_condicion_sin_truncate",
+                            "trg_estado_cuenta_sin_cambios", "trg_estado_cuenta_sin_truncate",
+                            "trg_estado_cuenta_detalle_sin_cambios", "trg_estado_cuenta_detalle_sin_truncate"}
     assert "WHERE ((estado_condicion)::text = 'ACTIVA'::text)" in parcial
 
 

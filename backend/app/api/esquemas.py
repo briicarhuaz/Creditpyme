@@ -425,3 +425,52 @@ class SalidaHistorialPago(SalidaPago):
     numero_cuota: int
     id_negocio: int
     nombre_comercial: str
+
+
+# ---------------- Cortes y cuenta corriente ----------------
+
+class SalidaCortes(Esquema):
+    generados: list[int]
+    existentes: int
+    sin_deuda: int
+
+
+class SalidaEstadoCuentaResumen(Esquema):
+    id_estado_cuenta: int
+    id_negocio: int
+    id_cliente: int
+    fecha_corte: datetime
+    fecha_pago: date
+    fecha_generacion: datetime
+    total_capital: Decimal
+    total_compensatorio: Decimal
+    total_moratorio: Decimal
+    total_pagar: Decimal
+
+
+class SalidaEstadoCuentaDetalle(Esquema):
+    id_detalle_estado: int
+    id_obligacion: int
+    orden: int
+    fecha_vencimiento: date
+    capital: Decimal
+    interes_compensatorio: Decimal
+    dias_mora: int
+    interes_moratorio: Decimal
+    total: Decimal
+
+
+class SalidaEstadoCuenta(SalidaEstadoCuentaResumen):
+    detalles: list[SalidaEstadoCuentaDetalle]
+
+
+class SalidaMovimiento(Esquema):
+    id_movimiento: int
+    id_negocio: int
+    id_cliente: int
+    fecha: datetime
+    tipo_movimiento: Literal["VENTA", "INTERES_COMP", "INTERES_MORA", "PAGO"]
+    monto: Decimal
+    saldo_resultante: Decimal
+    id_venta: int | None
+    id_pago: int | None

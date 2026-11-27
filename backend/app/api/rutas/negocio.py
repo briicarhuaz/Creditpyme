@@ -26,7 +26,11 @@ from app.api.esquemas import (
     EstadoObligacion,
     NegocioResumen,
     SalidaCondicion,
+    SalidaCortes,
+    SalidaEstadoCuenta,
+    SalidaEstadoCuentaResumen,
     SalidaHistorialPago,
+    SalidaMovimiento,
     SalidaObligacion,
     SalidaObligaciones,
     SalidaPortal,
@@ -35,13 +39,47 @@ from app.api.esquemas import (
     SalidaVenta,
 )
 from app.config import Configuracion
-from app.servicios import catalogo, clientes, condiciones, pagos, ventas
+from app.servicios import catalogo, clientes, condiciones, cortes, pagos, ventas
 from app.servicios.reloj import Reloj
 from app.tiempo import a_hora_local
 
 router = APIRouter(prefix="/negocio", tags=["administrador de negocio"])
 IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
 Estado = Literal["ACTIVO", "INACTIVO"]
+
+
+# ---------------- Cortes y cuenta corriente ----------------
+
+async def _sin_entrada_corte(request: Request) -> None:
+    if request.query_params or await request.body():
+        raise ErrorApi(422, "DATOS_INVALIDOS", "El corte no admite cuerpo ni parámetros; usa el reloj del servidor.")
+
+
+@router.post("/cortes", response_model=SalidaCortes, summary="Generar los cortes del propio negocio")
+def generar_cortes(request: Request, ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION,
+                    reloj: Reloj = Depends(obtener_reloj), sin_entrada: None = Depends(_sin_entrada_corte)):
+    return cortes.generar(sesion, reloj.ahora(), ctx.negocio.id_negocio, ctx.usuario.id_usuario, request)
+
+
+@router.get("/clientes/{id_cliente}/estados-cuenta", response_model=list[SalidaEstadoCuentaResumen],
+            summary="Historial de estados de cuenta del cliente propio")
+def historial_estados_cuenta(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                             sesion: Session = SESION):
+    return cortes.historial(sesion, clientes.obtener_propio(sesion, request, ctx, id_cliente))
+
+
+@router.get("/estados-cuenta/{id_estado_cuenta}", response_model=SalidaEstadoCuenta,
+            summary="Estado de cuenta del propio negocio con su detalle al corte")
+def obtener_estado_cuenta(id_estado_cuenta: IdRegistro, request: Request,
+                          ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    return cortes.obtener_propio(sesion, request, ctx, id_estado_cuenta)
+
+
+@router.get("/clientes/{id_cliente}/movimientos", response_model=list[SalidaMovimiento],
+            summary="Cuenta corriente del cliente propio en orden cronológico")
+def movimientos_cliente(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                        sesion: Session = SESION):
+    return cortes.movimientos(sesion, clientes.obtener_propio(sesion, request, ctx, id_cliente))
 
 
 # ---------------- Obligaciones y pagos ----------------

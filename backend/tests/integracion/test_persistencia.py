@@ -166,8 +166,11 @@ def test_auditoria_guarda_detalle_estructurado(sesion):
                          detalle={"P": "2840.00", "P_prima": "2899.97", "cuotas": 6, "cuota": "519.67"}))
     sesion.add(Auditoria(entidad="usuario", accion="LOGIN_FALLIDO", detalle={"email": "desconocido@correo.pe"}))
     sesion.flush()
-    fila = sesion.scalars(select(Auditoria).where(Auditoria.accion == "VENTA")).one()
+    # Acotada a esta venta: otras pruebas confirman auditoría real (inalterable) en la base de pruebas.
+    fila = sesion.scalars(select(Auditoria).where(Auditoria.accion == "VENTA",
+                                                  Auditoria.id_registro == venta.id_venta)).one()
     assert fila.detalle["P_prima"] == "2899.97"
     assert fila.fecha_hora.tzinfo is not None
-    consulta_json = sesion.scalar(text("SELECT count(*) FROM auditoria WHERE detalle->>'cuota' = '519.67'"))
+    consulta_json = sesion.scalar(text("SELECT count(*) FROM auditoria WHERE detalle->>'cuota' = '519.67' "
+                                       "AND id_registro = :v"), {"v": venta.id_venta})
     assert consulta_json == 1

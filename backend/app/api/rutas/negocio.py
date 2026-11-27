@@ -18,23 +18,66 @@ from app.api.esquemas import (
     EntradaCliente,
     EntradaClienteCambios,
     EntradaCondicion,
+    EntradaPago,
     EntradaPortal,
     EntradaProducto,
     EntradaProductoCambios,
     EntradaVenta,
+    EstadoObligacion,
     NegocioResumen,
     SalidaCondicion,
+    SalidaHistorialPago,
+    SalidaObligacion,
+    SalidaObligaciones,
     SalidaPortal,
     SalidaProducto,
+    SalidaRegistroPago,
     SalidaVenta,
 )
 from app.config import Configuracion
-from app.servicios import catalogo, clientes, condiciones, ventas
+from app.servicios import catalogo, clientes, condiciones, pagos, ventas
 from app.servicios.reloj import Reloj
+from app.tiempo import a_hora_local
 
 router = APIRouter(prefix="/negocio", tags=["administrador de negocio"])
 IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
 Estado = Literal["ACTIVO", "INACTIVO"]
+
+
+# ---------------- Obligaciones y pagos ----------------
+
+@router.get("/clientes/{id_cliente}/obligaciones", response_model=SalidaObligaciones,
+            summary="Obligaciones del cliente liquidadas a la fecha local del negocio")
+def listar_obligaciones(id_cliente: IdRegistro, request: Request, estado: EstadoObligacion | None = None,
+                        ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION,
+                        reloj: Reloj = Depends(obtener_reloj)):
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    return pagos.listar_obligaciones(sesion, ficha, ctx.negocio, reloj, estado)
+
+
+@router.get("/obligaciones/{id_obligacion}", response_model=SalidaObligacion,
+            summary="Una obligación del propio negocio con su liquidación")
+def obtener_obligacion(id_obligacion: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                       sesion: Session = SESION, reloj: Reloj = Depends(obtener_reloj)):
+    obligacion = pagos.obtener_propia(sesion, request, ctx, id_obligacion)
+    hoy = a_hora_local(reloj.ahora(), ctx.negocio.zona_horaria).date()
+    return pagos.presentar_obligacion(sesion, obligacion, hoy)
+
+
+@router.post("/obligaciones/{id_obligacion}/pagos", response_model=SalidaRegistroPago,
+             status_code=status.HTTP_201_CREATED, summary="Registrar el pago total de una obligación")
+def registrar_pago(id_obligacion: IdRegistro, datos: EntradaPago, request: Request,
+                   ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION,
+                   reloj: Reloj = Depends(obtener_reloj)):
+    return pagos.crear(sesion, request, ctx, id_obligacion, datos.model_dump(), reloj)
+
+
+@router.get("/clientes/{id_cliente}/pagos", response_model=list[SalidaHistorialPago],
+            summary="Historial de pagos del cliente propio")
+def historial_pagos(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                    sesion: Session = SESION):
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    return pagos.historial(sesion, ficha, ctx.negocio)
 
 
 # ---------------- Ventas ----------------

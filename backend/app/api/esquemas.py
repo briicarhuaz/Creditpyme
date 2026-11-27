@@ -352,3 +352,76 @@ class SalidaVenta(Esquema):
     credito_utilizado: Decimal
     credito_disponible: Decimal
     repetida: bool
+
+
+# ---------------- Obligaciones y pagos ----------------
+
+EstadoObligacion = Literal["PENDIENTE", "VENCIDA", "PAGADA"]
+
+
+class EntradaPago(Esquema):
+    monto_entregado: MontoPositivo
+    medio_pago: str = Field(default="EFECTIVO", min_length=1, max_length=20, pattern=r"^[A-Z_]+$")
+
+
+class SalidaPago(Esquema):
+    id_pago: int
+    id_obligacion: int
+    fecha_pago: datetime
+    medio_pago: str
+    monto_pagado: Decimal
+    monto_interes_moratorio: Decimal
+    monto_interes_compensatorio: Decimal
+    monto_capital: Decimal
+    excedente: Decimal
+
+
+class SalidaObligacion(Esquema):
+    id_obligacion: int
+    id_venta: int
+    tipo_obligacion: str
+    numero_cuota: int
+    fecha_vencimiento: date
+    amortizacion: Decimal
+    interes_compensatorio: Decimal
+    monto_total: Decimal
+    estado: EstadoObligacion
+    vencida: bool
+    dias_mora: int | None
+    interes_moratorio: Decimal | None
+    total_exigible: Decimal
+    pago: SalidaPago | None
+
+
+class TotalesObligaciones(Esquema):
+    capital: Decimal
+    compensatorio: Decimal
+    moratorio: Decimal
+    total_exigible: Decimal
+
+
+class SalidaObligaciones(Esquema):
+    id_cliente: int
+    id_negocio: int
+    nombre_comercial: str
+    fecha_liquidacion: date
+    obligaciones: list[SalidaObligacion]
+    totales: TotalesObligaciones
+    credito_utilizado: Decimal
+    credito_disponible: Decimal | None
+
+
+class SalidaRegistroPago(SalidaPago):
+    dias_mora: int
+    total_exigible: Decimal
+    estado_obligacion: EstadoObligacion
+    estado_venta: str
+    credito_utilizado: Decimal
+    credito_disponible: Decimal | None
+
+
+class SalidaHistorialPago(SalidaPago):
+    id_venta: int
+    numero_cuota: int
+    id_negocio: int
+    nombre_comercial: str

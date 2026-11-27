@@ -6,19 +6,39 @@ estén o no habilitadas para comprar (``estado_cliente``).
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.contexto import Contexto
-from app.api.dependencias import SESION, solo_cliente
+from app.api.dependencias import SESION, obtener_reloj, solo_cliente
 from app.api.errores import no_encontrado
-from app.api.esquemas import ClienteResumen, Invitacion, SalidaCondicion
-from app.db.modelos import Cliente
-from app.servicios import clientes, condiciones
+from app.api.esquemas import (
+    ClienteResumen, EstadoObligacion, Invitacion, SalidaCondicion, SalidaHistorialPago, SalidaObligaciones,
+)
+from app.db.modelos import Cliente, Negocio
+from app.servicios import clientes, condiciones, pagos
 from app.servicios.auditoria import denegar_con_auditoria
+from app.servicios.reloj import Reloj
 
 router = APIRouter(prefix="/cliente", tags=["cliente"])
 IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
+
+
+@router.get("/obligaciones", response_model=list[SalidaObligaciones],
+            summary="Obligaciones propias agrupadas por cuenta y negocio")
+def mis_obligaciones(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+                     estado: EstadoObligacion | None = None, ctx: Contexto = Depends(solo_cliente),
+                     sesion: Session = SESION, reloj: Reloj = Depends(obtener_reloj)):
+    return [pagos.listar_obligaciones(sesion, ficha, sesion.get(Negocio, ficha.id_negocio), reloj, estado)
+            for ficha in pagos.cuentas_propias(ctx, id_negocio)]
+
+
+@router.get("/pagos", response_model=list[SalidaHistorialPago], summary="Historial de pagos propios")
+def mis_pagos(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+              ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+    filas = [pago for ficha in pagos.cuentas_propias(ctx, id_negocio)
+             for pago in pagos.historial(sesion, ficha, sesion.get(Negocio, ficha.id_negocio))]
+    return sorted(filas, key=lambda p: (p["fecha_pago"], p["id_pago"]))
 
 
 def _cuenta_propia(sesion: Session, request: Request, ctx: Contexto, id_cliente: int) -> Cliente:

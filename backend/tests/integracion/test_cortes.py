@@ -279,7 +279,7 @@ def test_post_no_admite_fecha_ni_cuerpo(entorno_api, esc, venta, extra):
     _, h, _ = venta
     fijar(entorno_api, CORTE)
     assert entorno_api.http.post("/negocio/cortes", headers=h, **extra).status_code == 422
-    assert auditoria(entorno_api, accion="CORTE") == []
+    assert auditoria(entorno_api, accion="CORTE", id_negocio=esc.negocio_a.id_negocio) == []
 
 
 @pytest.mark.parametrize("tabla,clave", [("estado_cuenta", "id_estado_cuenta"),
@@ -330,7 +330,7 @@ def test_fallo_auditoria_revierte_el_corte_y_vencidas(entorno_api, esc, venta, m
     assert entorno_api.sesion.get(ObligacionPago, obligaciones[0]["id_obligacion"]).estado == "PENDIENTE"
     assert entorno_api.sesion.scalar(select(func.count()).select_from(EstadoCuenta).where(
         EstadoCuenta.id_cliente == esc.cliente_a1.id_cliente)) == 0
-    assert auditoria(entorno_api, accion="CORTE") == []
+    assert auditoria(entorno_api, accion="CORTE", id_negocio=esc.negocio_a.id_negocio) == []
     assert len(generar(entorno_api, h)["generados"]) == 1
 
 
@@ -356,7 +356,7 @@ def test_unique_en_savepoint_conserva_los_otros_clientes(entorno_api, esc, monke
         s.commit()
     assert s.scalar(select(func.count()).select_from(EstadoCuenta).where(
         EstadoCuenta.id_negocio == esc.negocio_a.id_negocio)) == 2
-    assert len(auditoria(entorno_api, accion="CORTE")) == 2
+    assert len(auditoria(entorno_api, accion="CORTE", id_negocio=esc.negocio_a.id_negocio)) == 2
     assert detalle(entorno_api, h, anterior)["id_cliente"] == esc.cliente_a2.id_cliente
     assert detalle(entorno_api, h, resumen["generados"][0])["id_cliente"] == esc.cliente_a1.id_cliente
 

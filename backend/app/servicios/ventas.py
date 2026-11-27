@@ -29,6 +29,11 @@ CAMPOS_SALIDA = (
 )
 
 
+def tasa_aplicada_porcentual(tasa: Decimal) -> Decimal:
+    """Convierte la tasa decimal del motor al porcentaje persistido, con 9 decimales."""
+    return (tasa * 100).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+
+
 def condicion_del_motor(cond: CondicionCredito) -> CondicionMotor:
     return CondicionMotor(
         limite_credito=cond.limite_credito, plazo_maximo_meses=cond.plazo_maximo_meses,
@@ -153,7 +158,7 @@ def crear(sesion: Session, request: Request, ctx: Contexto, datos: dict, clave: 
     if r.cronograma is not None and any(f.cuota <= 0 for f in r.cronograma.filas):
         rechazar("CRONOGRAMA_INVIABLE", monto)
     tasa = r.cronograma.tasa_mensual if r.cronograma is not None else r.pago_unico.tasa_periodo
-    tasa_aplicada = (tasa * 100).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+    tasa_aplicada = tasa_aplicada_porcentual(tasa)
     dias = r.gracia.dias_gracia if r.cronograma is not None else r.pago_unico.dias_financiamiento
     venta = Venta(
         id_negocio=id_negocio, id_cliente=ficha.id_cliente, id_condicion=cond.id_condicion,

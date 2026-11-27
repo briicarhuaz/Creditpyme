@@ -98,14 +98,23 @@ def test_el_negocio_no_se_toma_del_navegador(entorno_api, esc, tokens, manipulac
 
 def test_reasignar_el_negocio_en_la_base_cambia_el_contexto_sin_nuevo_token(entorno_api, esc, tokens):
     """El contexto se verifica contra la base en cada petición: el token no fija el negocio."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.db.modelos import Negocio, Usuario
     s = entorno_api.sesion
-    from app.db.modelos import Negocio
-    s.get(Negocio, esc.negocio_a.id_negocio).id_usuario_admin = esc.admin_b.id_usuario
+    # Decisión 1 (0002): la base impide que B administre dos negocios activos.
+    with pytest.raises(IntegrityError, match="ux_negocio_admin_activo"):
+        with s.begin_nested():
+            s.get(Negocio, esc.negocio_a.id_negocio).id_usuario_admin = esc.admin_b.id_usuario
+            s.flush()
+    s.expire_all()
+    nuevo = Usuario(email="nuevo.admin@santarosa.pe", password_hash=esc.admin_a.password_hash, rol="NEGOCIO")
+    s.add(nuevo)
+    s.flush()
+    s.get(Negocio, esc.negocio_a.id_negocio).id_usuario_admin = nuevo.id_usuario
     s.commit()
-    # A ya no administra ningún negocio activo; B administra dos (contexto ambiguo).
-    for perfil in ("NEGOCIO_A", "NEGOCIO_B"):
-        r = entorno_api.http.get("/negocio/actual", headers=tokens[perfil])
-        assert r.status_code == 401 and r.json()["error"]["codigo"] == "ACCESO_REVOCADO", perfil
+    r = entorno_api.http.get("/negocio/actual", headers=tokens["NEGOCIO_A"])  # A ya no administra ningún negocio
+    assert r.status_code == 401 and r.json()["error"]["codigo"] == "ACCESO_REVOCADO"
 
 
 # ---------------- Aislamiento entre clientes ----------------

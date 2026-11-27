@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timezone
 from decimal import Decimal as D
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError, StatementError
 
 from app.db.modelos import (
@@ -116,24 +116,70 @@ def test_la_imputacion_del_pago_debe_cuadrar(sesion, base):
 
 def test_una_sola_condicion_activa_por_cliente(sesion, base):
     violacion(sesion, "ux_condicion_activa", lambda: crear_condicion(sesion, base["ca"]))
+    # Cierre de vigencia (único cambio que admite el trigger de inmutabilidad, 0002).
     base["conda"].estado_condicion = "HISTORICA"
+    base["conda"].fecha_fin_vigencia = datetime.now(timezone.utc)
     sesion.flush()
     nueva = crear_condicion(sesion, base["ca"])  # con la anterior como histórica, se admite
     assert nueva.estado_condicion == "ACTIVA"
 
 
+def test_historica_requiere_fin_de_vigencia(sesion, base):
+    violacion(sesion, "ck_condicion_credito_vigencia_coherente",
+              lambda: setattr(base["conda"], "estado_condicion", "HISTORICA"))
+
+
+@pytest.mark.parametrize("campo, valor", [
+    ("limite_credito", D("1.00")), ("valor_tasa_compensatoria", D("99")), ("dia_corte", 15),
+    ("moneda", "USD"), ("hora_corte", time(18, 0)), ("plazo_maximo_meses", 3),
+])
+def test_condicion_no_se_modifica_retroactivamente(sesion, base, campo, valor):
+    """Trigger trg_condicion_inmutable (0002): cambiar las condiciones exige registrar una versión nueva."""
+    with pytest.raises(DBAPIError, match="no se modifica"):
+        with sesion.begin_nested():
+            setattr(base["conda"], campo, valor)
+            sesion.flush()
+
+
+def test_condicion_historica_no_se_reactiva_ni_se_borra(sesion, base):
+    base["conda"].estado_condicion = "HISTORICA"
+    base["conda"].fecha_fin_vigencia = datetime.now(timezone.utc)
+    sesion.flush()
+    with pytest.raises(DBAPIError, match="histórica no se modifica"):
+        with sesion.begin_nested():
+            sesion.execute(text("UPDATE condicion_credito SET estado_condicion = 'ACTIVA', fecha_fin_vigencia = NULL "
+                                "WHERE id_condicion = :c"), {"c": base["conda"].id_condicion})
+    with pytest.raises(DBAPIError, match="no se eliminan"):
+        with sesion.begin_nested():
+            sesion.execute(text("DELETE FROM condicion_credito WHERE id_condicion = :c"),
+                           {"c": base["condb"].id_condicion})
+
+
+def _condicion_sql(sesion, base, **cambios):
+    """INSERT directo de una condición (para probar los CHECK sin pasar por el modelo)."""
+    datos = dict(id_cliente=base["cb"].id_cliente, moneda="PEN", limite_credito=D("100.00"), plazo_maximo_meses=6,
+                 tipo_tasa_compensatoria="EFECTIVA", valor_tasa_compensatoria=D("10"),
+                 periodo_tasa_compensatoria="ANUAL", frecuencia_capitalizacion=None,
+                 tipo_tasa_moratoria="EFECTIVA", valor_tasa_moratoria=D("1"), periodo_tasa_moratoria="MENSUAL",
+                 frecuencia_capitalizacion_moratoria=None, dia_corte=30, dia_pago=5, estado_condicion="HISTORICA",
+                 fecha_fin_vigencia=datetime.now(timezone.utc))
+    datos.update(cambios)
+    sesion.add(CondicionCredito(**datos))
+
+
 def test_tasa_nominal_requiere_capitalizacion(sesion, base):
-    def accion():
-        base["conda"].tipo_tasa_compensatoria = "NOMINAL"
-        base["conda"].frecuencia_capitalizacion = None
-    violacion(sesion, "ck_condicion_credito_nominal_con_cap", accion)
+    violacion(sesion, "ck_condicion_credito_nominal_con_cap",
+              lambda: _condicion_sql(sesion, base, tipo_tasa_compensatoria="NOMINAL", frecuencia_capitalizacion=None))
+    violacion(sesion, "ck_condicion_credito_nominal_mora_con_cap",
+              lambda: _condicion_sql(sesion, base, tipo_tasa_moratoria="NOMINAL",
+                                     frecuencia_capitalizacion_moratoria=None))
 
 
 def test_periodos_validos_incluido_cuatrimestral(sesion, base):
-    base["condb"].periodo_tasa_compensatoria = "CUATRIMESTRAL"  # 13 caracteres: el DDL original (VARCHAR(12)) no lo admitía
+    _condicion_sql(sesion, base, periodo_tasa_compensatoria="CUATRIMESTRAL")  # 13 caracteres: VARCHAR(12) no lo admitía
     sesion.flush()
     violacion(sesion, "ck_condicion_credito_periodo_tasa_comp",
-              lambda: setattr(base["condb"], "periodo_tasa_compensatoria", "SEMANAL"))
+              lambda: _condicion_sql(sesion, base, periodo_tasa_compensatoria="SEMANAL"))
 
 
 @pytest.mark.parametrize("campo, valor, restriccion", [
@@ -228,12 +274,11 @@ def test_auditoria_solo_admite_inserciones(sesion, base):
 # ---------------- Precisión decimal ----------------
 
 def test_precision_de_importes_y_tasas_ida_y_vuelta(sesion, base):
-    cond = base["conda"]
-    cond.valor_tasa_compensatoria = D("2.111642237")   # 9 decimales en porcentaje
-    cond.limite_credito = D("9999999999.99")          # máximo de NUMERIC(12,2)
+    _condicion_sql(sesion, base, valor_tasa_compensatoria=D("2.111642237"),  # 9 decimales en porcentaje
+                   limite_credito=D("9999999999.99"))                        # máximo de NUMERIC(12,2)
     sesion.flush()
     sesion.expire_all()
-    leido = sesion.get(CondicionCredito, cond.id_condicion)
+    leido = sesion.scalars(select(CondicionCredito).where(CondicionCredito.limite_credito == D("9999999999.99"))).one()
     assert leido.valor_tasa_compensatoria == D("2.111642237")
     assert leido.limite_credito == D("9999999999.99")
     assert type(leido.limite_credito) is D

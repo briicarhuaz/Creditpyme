@@ -69,7 +69,8 @@ def test_inicio_de_sesion_valido_por_perfil(entorno_api, esc, campo, rol):
     assert cuerpo["token_type"] == "bearer" and cuerpo["rol"] == rol
     reclamos = decodificar(cuerpo["access_token"], entorno_api.config)
     assert reclamos.id_usuario == getattr(esc, campo).id_usuario and reclamos.rol == rol
-    assert reclamos.expira - reclamos.emitido == timedelta(minutes=entorno_api.config.jwt_minutos)
+    # «emitido» tiene microsegundos (reclamo emi); la expiración se cuenta desde «iat» (segundos enteros).
+    assert reclamos.expira - reclamos.emitido.replace(microsecond=0) == timedelta(minutes=entorno_api.config.jwt_minutos)
     carga = jwt.decode(cuerpo["access_token"], options={"verify_signature": False})
     assert not {"id_negocio", "negocio", "id_cliente", "password"} & set(carga)  # el contexto no viaja en el token
 
@@ -93,8 +94,7 @@ def test_credenciales_invalidas_con_el_mismo_mensaje(entorno_api, esc, email, cl
 @pytest.mark.parametrize("campo, motivo", [
     ("inactivo", "CUENTA_INACTIVA"),
     ("admin_negocio_inactivo", "NEGOCIO_INACTIVO"),
-    ("cliente_inactivo", "SIN_CUENTA_ACTIVA"),
-    ("admin_ambiguo", "CONTEXTO_AMBIGUO"),
+    ("cliente_sin_portal", "SIN_CUENTA_ACTIVA"),   # decisión 2: lo que corta el acceso es acceso_portal
 ])
 def test_cuentas_deshabilitadas_no_acceden(entorno_api, esc, campo, motivo):
     u = getattr(esc, campo)
@@ -103,6 +103,20 @@ def test_cuentas_deshabilitadas_no_acceden(entorno_api, esc, campo, motivo):
     assert r.json()["error"]["codigo"] == "CUENTA_DESHABILITADA"
     ultimo = auditorias(entorno_api, "LOGIN_FALLIDO")[-1]
     assert (ultimo.id_usuario, ultimo.detalle["motivo"]) == (u.id_usuario, motivo)
+
+
+def test_cliente_inactivo_para_comprar_sigue_consultando(entorno_api, esc):
+    """Decisión 2 de 2B-2: estado_cliente INACTIVO impide comprar, no consultar."""
+    r = login(entorno_api, esc.cliente_inactivo.email)
+    assert r.status_code == 200
+    cuentas = entorno_api.http.get("/cliente/cuentas", headers=bearer(r.json()["access_token"])).json()
+    assert [c["estado_cliente"] for c in cuentas] == ["INACTIVO"]
+
+
+def test_administrador_con_negocio_historico_accede_al_vigente(entorno_api, esc):
+    """Decisión 1: el negocio dado de baja no impide administrar el único negocio activo."""
+    token = login(entorno_api, esc.admin_historico.email).json()["access_token"]
+    assert entorno_api.http.get("/negocio/actual", headers=bearer(token)).json()["nombre_comercial"] == "Negocio vigente"
 
 
 def test_contrasena_incorrecta_de_cuenta_inactiva_no_revela_su_estado(entorno_api, esc):
@@ -208,7 +222,7 @@ def test_tokens_invalidos_se_rechazan(entorno_api, esc, caso):
 
 def test_token_expirado(entorno_api, esc):
     hace_una_hora = datetime.now(timezone.utc) - timedelta(hours=1)
-    token, expira = emitir(esc.admin_a.id_usuario, "NEGOCIO", entorno_api.config, ahora=hace_una_hora)
+    token, expira = emitir(esc.admin_a.id_usuario, "NEGOCIO", 0, entorno_api.config, ahora=hace_una_hora)
     assert expira < datetime.now(timezone.utc)
     r = entorno_api.http.get("/auth/yo", headers=bearer(token))
     assert r.status_code == 401 and r.json()["error"]["codigo"] == "TOKEN_EXPIRADO"
@@ -236,8 +250,8 @@ def test_desactivar_la_cuenta_revoca_tokens_vigentes(entorno_api, esc, desactiva
         s.get(Usuario, esc.admin_a.id_usuario).estado = "INACTIVO"
     elif desactivar == "negocio":
         s.get(Negocio, esc.negocio_a.id_negocio).estado = "INACTIVO"
-    else:
-        s.get(Cliente, esc.cliente_a1.id_cliente).estado_cliente = "INACTIVO"
+    else:  # decisión 2: el acceso del cliente lo corta acceso_portal, no estado_cliente
+        s.get(Cliente, esc.cliente_a1.id_cliente).acceso_portal = "INACTIVO"
     s.commit()
     r = entorno_api.http.get(ruta, headers=bearer(token))
     assert r.status_code == 401 and r.json()["error"]["codigo"] == "ACCESO_REVOCADO"
@@ -253,12 +267,15 @@ def test_cambio_de_perfil_invalida_el_token(entorno_api, esc):
 
 
 def test_no_existe_autorregistro(entorno_api, esc):
-    rutas = set(entorno_api.app.openapi()["paths"])
-    assert rutas == {"/salud", "/auth/login", "/auth/yo", "/plataforma/negocios", "/negocio/actual",
-                     "/negocio/clientes", "/negocio/clientes/{id_cliente}", "/cliente/cuentas",
-                     "/cliente/cuentas/{id_cliente}"}
-    for ruta in ("/auth/registro", "/auth/register", "/usuarios", "/plataforma/usuarios"):
+    """Sin token, ninguna ruta que crea cuentas o negocios responde; tampoco existen rutas de registro público."""
+    esquema = entorno_api.app.openapi()["paths"]
+    publicas = {(ruta, m) for ruta, ops in esquema.items() for m, op in ops.items() if not op.get("security")}
+    assert publicas == {("/salud", "get"), ("/auth/login", "post"), ("/medios/productos/{archivo}", "get")}
+    for ruta in ("/auth/registro", "/auth/register", "/usuarios"):
         assert entorno_api.http.post(ruta, json={"email": "nuevo@x.pe", "password": CLAVE, "rol": "PLATAFORMA"}
                                      ).status_code in (404, 405)
+    for ruta in ("/plataforma/usuarios", "/plataforma/negocios"):
+        assert entorno_api.http.post(ruta, json={"email": "nuevo@x.pe", "password": CLAVE, "rol": "PLATAFORMA"}
+                                     ).status_code == 401
     s = entorno_api.sesion
     assert s.scalar(select(func.count()).select_from(Usuario).where(Usuario.email == "nuevo@x.pe")) == 0

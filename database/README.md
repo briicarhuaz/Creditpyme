@@ -69,6 +69,20 @@ El DDL se contrastó con el diccionario de datos (Tablas 24-35 del informe), los
 | auditoria | `id_negocio`; `detalle` como `JSONB` | Extensión / Decisión técnica | Auditoría por negocio; datos de la operación consultables |
 | varias | Índices en claves foráneas y en `(id_negocio, estado, fecha_vencimiento)` | Decisión técnica | PostgreSQL no indexa las FK; consultas del corte |
 
+### Migración 0002 (Fase 2B-2: gestión administrativa)
+
+| Tabla | Cambio | Tipo | Justificación |
+|---|---|---|---|
+| negocio | Índice único **parcial** `ux_negocio_admin_activo (id_usuario_admin) WHERE estado = 'ACTIVO'` | Decisión 1 de 2B-2 | Un administrador gestiona un único negocio activo. Al ser parcial, los negocios dados de baja conservan su administrador histórico; reactivar uno choca solo si el administrador ya tiene otro activo. La migración se detiene (sin alterar datos) si ya existieran duplicados |
+| usuario | `version_credenciales` (≥ 0) | Decisión 4 | El token lleva la versión vigente; cambiar la contraseña, desactivar, reactivar o cambiar de negocio la incrementa y revoca todos los tokens anteriores |
+| usuario | `debe_cambiar_clave` | Extensión | Contraseña temporal del prototipo aprobado («Contraseña temporal»): hasta cambiarla solo se permite `/auth/yo` y `/auth/cambiar-clave` |
+| cliente | `acceso_portal` (`ACTIVO`/`INACTIVO`) | Decisión 2 | Separa el acceso al portal de **esa ficha** (lo controla su negocio) de `estado_cliente` (habilitación para comprar, según el diccionario) y de `usuario.estado` (global): una persona puede ser cliente de varios negocios |
+| cliente, negocio | `portal_vigente_desde`, `vigente_desde` | Auditoría A1 | Restituir el acceso a una ficha o reactivar un negocio fija ese instante: los tokens emitidos antes (reclamo `emi`, en microsegundos) dejan de ver **esa** ficha o **ese** negocio, sin cerrar las sesiones del titular en otros negocios. Las filas existentes reciben 1970 al migrar, para no invalidar sesiones |
+| cliente | `id_usuario_invitado` (FK, UNIQUE por negocio; CHECK: vínculo o invitación, nunca ambos) | Auditoría A1 | Un negocio no puede vincular por sí solo la cuenta de un cliente de otro negocio: la invita, y el titular la acepta o rechaza desde su portal |
+| condicion_credito | `fecha_fin_vigencia`; CHECK `(ACTIVA) = (fin IS NULL)` y `fin >= registro`; trigger `trg_condicion_inmutable` | Decisión 5 | Una condición no se modifica ni se borra: cambiarla registra una versión nueva y cierra la vigente. Las ventas guardan la versión que usaron, así que ninguna operación anterior cambia retroactivamente. Al migrar, el fin de vigencia de una histórica existente se toma del registro de la versión siguiente (o, si no la hay, de su propio registro) |
+| producto | `detalle VARCHAR(300)` | Extensión | «Descripción completa» del prototipo aprobado; el enunciado pide identificar el producto «de forma completa» |
+| auditoria | Acciones `CAMBIO_CLAVE` y `ACCESO_DENEGADO` | Decisión 3 | Eventos de seguridad. El downgrade se detiene si ya se registraron, porque la auditoría no puede alterarse |
+
 ### Aislamiento por negocio
 
 Todas las tablas transaccionales (`venta`, `detalle_venta`, `obligacion_pago`, `pago`, `movimiento_cuenta`, `estado_cuenta`, `estado_cuenta_detalle`) llevan `id_negocio` y se enlazan con su padre mediante una clave foránea compuesta `(id_negocio, id_x)`. La cadena de deuda del cliente (venta → obligación → pago, movimientos y detalle del listado) incluye además `id_cliente`: `(id_negocio, id_cliente, id_x)`. La base de datos impide así mezclar datos de dos negocios **o de dos clientes del mismo negocio** aunque el código tenga un error. Esto es integridad, no aislamiento de lectura: el filtrado por negocio de cada consulta (o RLS) corresponde a la capa de servicios (Fase 2B).
@@ -106,8 +120,8 @@ Decisiones abiertas que la especificación no resuelve (no se impuso ninguna reg
 
 | Tema | Pregunta | Estado actual |
 |---|---|---|
-| Inalterabilidad (A4) | ¿Cuándo queda cerrada una condición usada o un listado generado? ¿Se corrigen con versiones o ajustes? | Solo la auditoría es inalterable; condiciones y listados se pueden modificar. Ninguna FK borra en cascada, pero eso no impide borrar filas sin referencias |
-| Moneda (C1) | ¿Puede cambiar la moneda de un cliente con deuda pendiente? | La moneda está en la condición; las sumas de deuda no separan monedas |
+| Inalterabilidad (A4) | ¿Cuándo queda cerrado un listado generado? ¿Se corrige con versiones o ajustes? | **Condiciones: resuelto en 0002** (inmutables, con versiones). La auditoría también es inalterable. Los listados (`estado_cuenta`) se definirán con el corte (fase 2B-3) |
+| Moneda (C1) | ¿Puede cambiar la moneda de un cliente con deuda pendiente? | **Sin restricción.** La regla provisional se retiró en 2B-2 tras la auditoría: sería una regla financiera nueva (decisión 5). Cada venta conserva la versión de condición, y por tanto la moneda, que usó. Debe decidirse junto con las ventas (fase 2B-3) |
 | Venta rechazada (C2) | ¿Un rechazo crea una fila `venta` con estado `RECHAZADA` o solo una auditoría `VENTA_RECHAZADA`? | Propuesta: solo auditoría, porque un rechazo temprano no tiene P′, tasa ni ciclo. No se relajaron las restricciones de `venta` |
 | Obligaciones de importe cero (C3) | ¿Cómo se cierra una cuota de 0.00 producida por redondeo (p. ej. 0.02 en 3 cuotas al 0 %)? | El esquema la admite, pero `pago.monto_pagado > 0` impide pagarla |
 | `dia_pago` (C4) | El diccionario dice «del mes siguiente»; 7.8 permite el mismo mes si `dia_pago > dia_corte` | Se sigue 7.8 (columna comentada) |

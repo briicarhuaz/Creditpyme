@@ -93,6 +93,8 @@ class Configuracion:
     login_max_fallos: int = 5           # por correo, dentro de la ventana
     login_max_fallos_ip: int = 20       # por IP de origen
     login_ventana_segundos: int = 900   # 15 minutos
+    # Imágenes del catálogo: fuera del control de versiones (backend/medios/ está en .gitignore).
+    dir_medios: Path = field(default_factory=lambda: RAIZ_REPOSITORIO / "backend" / "medios")
 
     def __post_init__(self) -> None:
         if self.entorno not in ENTORNOS:
@@ -116,4 +118,5 @@ class Configuracion:
             jwt_minutos=int(os.environ.get("CREDITPYME_JWT_MINUTOS", "30")),
             entorno=os.environ.get("CREDITPYME_ENTORNO", "desarrollo"),
             cors_origenes=origenes,
+            dir_medios=Path(os.environ.get("CREDITPYME_DIR_MEDIOS") or RAIZ_REPOSITORIO / "backend" / "medios"),
         )

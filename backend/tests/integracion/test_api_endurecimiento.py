@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.errores import ErrorApi
@@ -38,6 +38,7 @@ def login(entorno_api, email, clave=CLAVE):
 def test_si_falla_el_commit_no_se_entrega_el_token(entorno_api, esc, monkeypatch):
     """Con la sesión de alcance «request», la respuesta 200 con el token salía antes del COMMIT."""
     base = entorno_api.app.state.fabrica_sesiones
+    inicio = entorno_api.sesion.scalar(select(func.coalesce(func.max(Auditoria.id_auditoria), 0)))
 
     class SesionQueFalla(Session):
         def commit(self):
@@ -52,7 +53,8 @@ def test_si_falla_el_commit_no_se_entrega_el_token(entorno_api, esc, monkeypatch
     entorno_api.app.state.fabrica_sesiones = base
     s = entorno_api.sesion
     s.expire_all()
-    assert not s.scalars(select(Auditoria).where(Auditoria.accion == "LOGIN")).all()  # nada quedó confirmado
+    assert not s.scalars(select(Auditoria).where(Auditoria.accion == "LOGIN",
+                                                Auditoria.id_auditoria > inicio)).all()  # nada quedó confirmado
 
 
 def test_commit_real_visible_desde_otra_conexion(motor):
@@ -125,7 +127,7 @@ def test_hash_ilegible_se_rechaza_ejecutando_igualmente_argon2(entorno_api, esc,
 
 def _firmar(entorno_api, esc, **cambios):
     ahora = int(datetime.now(timezone.utc).timestamp())
-    carga = {"sub": str(esc.admin_a.id_usuario), "rol": "NEGOCIO", "iat": ahora, "exp": ahora + 600,
+    carga = {"sub": str(esc.admin_a.id_usuario), "rol": "NEGOCIO", "ver": 0, "iat": ahora, "emi": ahora * 1_000_000, "exp": ahora + 600,
              "iss": entorno_api.config.emisor, "aud": entorno_api.config.audiencia, "jti": uuid.uuid4().hex}
     carga.update(cambios)
     return jwt.encode(carga, entorno_api.config.jwt_secreto, algorithm=ALGORITMO)
@@ -134,20 +136,21 @@ def _firmar(entorno_api, esc, **cambios):
 @pytest.mark.parametrize("cambios", [
     {"iat": "1700000000"}, {"exp": "9999999999"}, {"iat": True},
     {"sub": "0"}, {"sub": "-5"}, {"sub": str(2**63)}, {"sub": "abc"}, {"sub": 7}, {"sub": "１２"},
-    {"jti": ""}, {"jti": 123}, {"rol": ["NEGOCIO"]},
+    {"jti": ""}, {"jti": 123}, {"rol": ["NEGOCIO"]}, {"ver": "0"}, {"ver": -1}, {"ver": True}, {"ver": 1},
+    {"emi": 1}, {"emi": "1700000000000000"},                                    # fuera del segundo de iat / texto
     {"iat": int(datetime.now(timezone.utc).timestamp()) + 3600},                 # emitido en el futuro
     {"exp": int(datetime.now(timezone.utc).timestamp()) - 1},                    # ya expirado
 ], ids=lambda c: next(iter(c)) + "=" + repr(next(iter(c.values())))[:14])
 def test_reclamos_anomalos_dan_401_y_nunca_500(entorno_api, esc, cambios):
     r = entorno_api.http.get("/auth/yo", headers={"Authorization": f"Bearer {_firmar(entorno_api, esc, **cambios)}"})
     assert r.status_code == 401, r.text
-    assert r.json()["error"]["codigo"] in ("TOKEN_INVALIDO", "TOKEN_EXPIRADO")
+    assert r.json()["error"]["codigo"] in ("TOKEN_INVALIDO", "TOKEN_EXPIRADO", "SESION_REVOCADA")
 
 
-@pytest.mark.parametrize("falta", ["sub", "rol", "iat", "exp", "iss", "aud", "jti"])
+@pytest.mark.parametrize("falta", ["sub", "rol", "ver", "iat", "emi", "exp", "iss", "aud", "jti"])
 def test_cada_reclamo_obligatorio_ausente(entorno_api, esc, falta):
     ahora = int(datetime.now(timezone.utc).timestamp())
-    carga = {"sub": str(esc.admin_a.id_usuario), "rol": "NEGOCIO", "iat": ahora, "exp": ahora + 600,
+    carga = {"sub": str(esc.admin_a.id_usuario), "rol": "NEGOCIO", "ver": 0, "iat": ahora, "emi": ahora * 1_000_000, "exp": ahora + 600,
              "iss": entorno_api.config.emisor, "aud": entorno_api.config.audiencia, "jti": "x"}
     carga.pop(falta)
     token = jwt.encode(carga, entorno_api.config.jwt_secreto, algorithm=ALGORITMO)
@@ -186,8 +189,8 @@ def test_identificadores_mal_formados(entorno_api, tokens, ruta, valor):
 @pytest.mark.parametrize("desactivar", ["ficha", "negocio"])
 def test_multi_negocio_pierde_solo_la_cuenta_deshabilitada(entorno_api, esc, tokens, desactivar):
     s = entorno_api.sesion
-    if desactivar == "ficha":
-        s.get(Cliente, esc.multi_a.id_cliente).estado_cliente = "INACTIVO"
+    if desactivar == "ficha":  # decisión 2: el acceso lo retira acceso_portal
+        s.get(Cliente, esc.multi_a.id_cliente).acceso_portal = "INACTIVO"
     else:
         s.get(Negocio, esc.negocio_a.id_negocio).estado = "INACTIVO"
     s.commit()

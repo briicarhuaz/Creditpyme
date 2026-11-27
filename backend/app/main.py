@@ -13,12 +13,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errores import registrar_manejadores
-from app.api.rutas import autenticacion, perfiles, salud
+from app.api.rutas import autenticacion, cliente, medios, negocio, plataforma, salud
 from app.config import Configuracion
 from app.db.sesion import crear_fabrica_sesiones, crear_motor
 from app.seguridad.limitador import LimitadorIntentos
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def crear_app(config: Configuracion | None = None) -> FastAPI:
@@ -68,7 +68,8 @@ def crear_app(config: Configuracion | None = None) -> FastAPI:
     registrar_manejadores(app)
     app.include_router(salud.router)
     app.include_router(autenticacion.router)
-    app.include_router(perfiles.plataforma)
-    app.include_router(perfiles.negocio)
-    app.include_router(perfiles.cliente)
+    app.include_router(plataforma.router)
+    app.include_router(negocio.router)
+    app.include_router(cliente.router)
+    app.include_router(medios.router)
     return app

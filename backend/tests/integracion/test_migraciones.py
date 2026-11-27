@@ -36,7 +36,7 @@ def test_migracion_desde_base_vacia_bajada_y_subida(motor):
     migrar(motor)
     assert _tablas(motor) == ESPERADAS
     with motor.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
 
 
 def test_modelos_y_migracion_coinciden(motor):
@@ -55,9 +55,10 @@ def test_restricciones_e_indices_creados(motor):
         disparadores = {r[0] for r in c.execute(text("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal"))}
         parcial = c.execute(text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_condicion_activa'")).scalar()
     assert conteo["p"] == 13           # una clave primaria por tabla
-    assert conteo["f"] == 20           # claves foráneas (simples y compuestas)
+    assert conteo["f"] == 21           # claves foráneas (simples y compuestas; 0002 añade id_usuario_invitado)
     assert conteo["c"] >= 70           # restricciones CHECK
-    assert disparadores == {"trg_auditoria_sin_cambios", "trg_auditoria_sin_truncate"}
+    assert disparadores == {"trg_auditoria_sin_cambios", "trg_auditoria_sin_truncate",
+                            "trg_condicion_inmutable", "trg_condicion_sin_truncate"}
     assert "WHERE ((estado_condicion)::text = 'ACTIVA'::text)" in parcial
 
 

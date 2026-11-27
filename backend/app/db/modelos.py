@@ -31,11 +31,13 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     SmallInteger,
     String,
     Time,
@@ -55,6 +57,7 @@ from .base import CANTIDAD, INSTANTE, MONTO, TASA_PORCENTUAL, Base, clave_primar
 ROLES = ("PLATAFORMA", "NEGOCIO", "CLIENTE")
 ESTADOS_ACTIVO = ("ACTIVO", "INACTIVO")
 ESTADOS_CONDICION = ("ACTIVA", "HISTORICA")
+ESTADOS_PORTAL = ("ACTIVO", "INACTIVO")
 TIPOS_ITEM = ("PRODUCTO", "SERVICIO")
 ESTADOS_VENTA = ("VIGENTE", "CANCELADA", "RECHAZADA")
 TIPOS_OBLIGACION = ("CUOTA", "UNICO")
@@ -64,6 +67,8 @@ TIPOS_MOVIMIENTO = ("VENTA", "INTERES_COMP", "INTERES_MORA", "PAGO")
 ACCIONES_AUDITORIA = (
     "ALTA", "BAJA", "MODIFICACION", "LOGIN", "LOGIN_FALLIDO", "VENTA", "VENTA_RECHAZADA",
     "PAGO", "PAGO_RECHAZADO", "CORTE",
+    # Fase 2B-2 (migración 0002): eventos de seguridad.
+    "CAMBIO_CLAVE", "ACCESO_DENEGADO",
 )
 PERIODOS = tuple(p.value for p in Periodo)
 TIPOS_TASA = tuple(t.value for t in TipoTasa)
@@ -97,6 +102,7 @@ class Usuario(Base):
         ck(r"email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'", "email_formato"),
         # Decisión técnica: el correo es único sin distinguir mayúsculas.
         Index("ux_usuario_email_minusculas", func.lower(text("email")), unique=True),
+        ck("version_credenciales >= 0", "version_credenciales"),
         {"comment": "Cuentas de acceso: administrador de plataforma, de negocio y cliente"},
     )
 
@@ -106,6 +112,15 @@ class Usuario(Base):
     rol: Mapped[str] = mapped_column(String(20))
     fecha_registro: Mapped[datetime] = mapped_column(INSTANTE, server_default=func.now())
     estado: Mapped[str] = mapped_column(String(10), server_default="ACTIVO")
+    # Extensión 0002: cada cambio de contraseña, desactivación, reactivación o cambio de negocio la incrementa;
+    # el token lleva la versión vigente al emitirse y deja de valer cuando cambia (decisión 4 de 2B-2).
+    version_credenciales: Mapped[int] = mapped_column(
+        Integer, server_default="0", comment="Versión de credenciales; invalida los tokens anteriores"
+    )
+    # Extensión 0002: contraseña temporal asignada por un administrador (prototipo: «Contraseña temporal»).
+    debe_cambiar_clave: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false"), comment="La contraseña es temporal y debe cambiarse"
+    )
 
 
 class Negocio(Base):
@@ -117,6 +132,10 @@ class Negocio(Base):
         ck(en("estado", ESTADOS_ACTIVO), "estado"),
         ck("ruc ~ '^[0-9]{11}$'", "ruc_formato"),  # Corrección: regla del diccionario
         ck("fecha_baja IS NULL OR fecha_baja >= fecha_afiliacion", "fecha_baja"),  # Corrección
+        # Decisión 1 de 2B-2 (migración 0002): un administrador gestiona un único negocio ACTIVO.
+        # Es parcial: los negocios dados de baja conservan su administrador histórico.
+        Index("ux_negocio_admin_activo", "id_usuario_admin", unique=True,
+              postgresql_where=text("estado = 'ACTIVO'")),
         {"comment": "Establecimientos afiliados a la plataforma"},
     )
 
@@ -138,6 +157,12 @@ class Negocio(Base):
     # local con la que se compara la hora de corte (7.8).
     zona_horaria: Mapped[str] = mapped_column(
         String(64), server_default="America/Lima", comment="Zona horaria IANA del negocio"
+    )
+    # Extensión 0002: momento desde el que vale el acceso al negocio. Al reactivarlo se actualiza y los
+    # tokens emitidos antes dejan de dar acceso a ESTE negocio, sin cerrar las sesiones de sus clientes
+    # en otros negocios (auditoría A1 de 2B-2).
+    vigente_desde: Mapped[datetime] = mapped_column(
+        INSTANTE, server_default=func.now(), comment="Los tokens emitidos antes no acceden a este negocio"
     )
 
     administrador: Mapped[Usuario] = relationship()
@@ -165,6 +190,10 @@ class Cliente(Base):
         UniqueConstraint("id_negocio", "id_cliente"),  # destino de las FK compuestas
         UniqueConstraint("id_negocio", "id_usuario"),  # Decisión técnica: una cuenta por cliente en cada negocio
         ck(en("estado_cliente", ESTADOS_ACTIVO), "estado_cliente"),
+        ck(en("acceso_portal", ESTADOS_PORTAL), "acceso_portal"),
+        # Extensión 0002: una ficha tiene cuenta vinculada o una invitación pendiente, nunca ambas.
+        ck("id_usuario IS NULL OR id_usuario_invitado IS NULL", "vinculo_o_invitacion"),
+        UniqueConstraint("id_negocio", "id_usuario_invitado"),
         {"comment": "Clientes de cada negocio"},
     )
 
@@ -175,10 +204,30 @@ class Cliente(Base):
     documento_identidad: Mapped[str] = mapped_column(String(12))
     telefono: Mapped[str | None] = mapped_column(String(15))
     email: Mapped[str | None] = mapped_column(String(120))
+    # Diccionario: «Habilitado para comprar al crédito». Un cliente INACTIVO no compra, pero conserva
+    # sus obligaciones y puede consultarlas (decisión 2 de 2B-2).
     estado_cliente: Mapped[str] = mapped_column(String(10), server_default="ACTIVO")
+    # Extensión 0002: acceso al portal de ESTA ficha, controlado por su negocio. Es independiente de
+    # usuario.estado porque una misma persona puede ser cliente de varios negocios.
+    acceso_portal: Mapped[str] = mapped_column(
+        String(10), server_default="ACTIVO", comment="Acceso al portal del cliente para esta ficha"
+    )
+    # Extensión 0002: al restituir el acceso a esta ficha, los tokens emitidos antes no la ven (A1).
+    portal_vigente_desde: Mapped[datetime] = mapped_column(
+        INSTANTE, server_default=func.now(), comment="Los tokens emitidos antes no acceden a esta ficha"
+    )
+    # Extensión 0002: invitación a una cuenta de cliente existente; el titular debe aceptarla (A1).
+    id_usuario_invitado: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("usuario.id_usuario"), index=True,
+        comment="Cuenta invitada a vincularse; se vincula solo si su titular acepta",
+    )
 
     negocio: Mapped[Negocio] = relationship()
     condiciones: Mapped[list["CondicionCredito"]] = relationship(back_populates="cliente")
+
+    @property
+    def invitacion_pendiente(self) -> bool:
+        return self.id_usuario_invitado is not None
 
 
 class CondicionCredito(Base):
@@ -214,7 +263,10 @@ class CondicionCredito(Base):
             "ux_condicion_activa", "id_cliente", unique=True,
             postgresql_where=text("estado_condicion = 'ACTIVA'"),
         ),
-        {"comment": "Condiciones de crédito por cliente; tasas en porcentaje"},
+        # Extensión 0002: una condición HISTORICA tiene fin de vigencia; la ACTIVA no.
+        ck("(estado_condicion = 'ACTIVA') = (fecha_fin_vigencia IS NULL)", "vigencia_coherente"),
+        ck("fecha_fin_vigencia IS NULL OR fecha_fin_vigencia >= fecha_registro", "fin_posterior"),
+        {"comment": "Condiciones de crédito por cliente; tasas en porcentaje. Inmutables (trigger)"},
     )
 
     id_condicion: Mapped[int] = clave_primaria()
@@ -236,8 +288,10 @@ class CondicionCredito(Base):
     # mismo mes del corte si dia_pago > dia_corte; mes siguiente en otro caso.
     dia_pago: Mapped[int] = mapped_column(SmallInteger, comment="Día de pago; el mes lo determina la regla 7.8")
     estado_condicion: Mapped[str] = mapped_column(String(10), server_default="ACTIVA")
-    # Extensión: momento de registro, para ordenar el histórico de condiciones.
+    # Extensión: momento de registro (inicio de vigencia), para ordenar el histórico de condiciones.
     fecha_registro: Mapped[datetime] = mapped_column(INSTANTE, server_default=func.now())
+    # Extensión 0002: fin de vigencia. Modificar una condición = crear una nueva y cerrar esta.
+    fecha_fin_vigencia: Mapped[datetime | None] = mapped_column(INSTANTE, comment="Fin de vigencia (si es HISTORICA)")
 
     cliente: Mapped[Cliente] = relationship(back_populates="condiciones")
 
@@ -262,6 +316,8 @@ class Producto(Base):
     codigo: Mapped[str] = mapped_column(String(20))
     tipo: Mapped[str] = mapped_column(String(10), server_default="PRODUCTO")
     descripcion: Mapped[str] = mapped_column(String(150))
+    # Extensión 0002: «Descripción completa» del prototipo aprobado (enunciado: identificarlo de forma completa).
+    detalle: Mapped[str | None] = mapped_column(String(300), comment="Descripción completa")
     proveedor: Mapped[str | None] = mapped_column(String(100))
     marca: Mapped[str | None] = mapped_column(String(80))
     imagen_url: Mapped[str | None] = mapped_column(String(255))

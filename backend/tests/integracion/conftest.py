@@ -103,7 +103,7 @@ def motor():
 
 
 @pytest.fixture
-def entorno_api(motor):
+def entorno_api(motor, tmp_path):
     """API sobre la base de pruebas, dentro de una transacción que se revierte al terminar.
 
     La API y la prueba comparten una conexión: los COMMIT de cada petición se
@@ -122,7 +122,8 @@ def entorno_api(motor):
     conexion = motor.connect()
     transaccion = conexion.begin()
     config = Configuracion(url_base_datos=motor.url.render_as_string(hide_password=False),
-                           jwt_secreto=secrets.token_urlsafe(48), entorno="pruebas")
+                           jwt_secreto=secrets.token_urlsafe(48), entorno="pruebas",
+                           dir_medios=tmp_path / "medios")  # nunca en el repositorio
     app = crear_app(config)
     app.state.fabrica_sesiones = sessionmaker(bind=conexion, join_transaction_mode="create_savepoint",
                                               expire_on_commit=False)

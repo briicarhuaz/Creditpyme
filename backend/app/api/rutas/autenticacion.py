@@ -1,8 +1,8 @@
 """Inicio de sesión y datos de la sesión actual.
 
-No existe autorregistro: las cuentas se crean por el administrador de
-plataforma (fases siguientes) y el primer administrador de plataforma, por
-consola (``python -m app.cli crear-admin-plataforma``).
+No existe autorregistro: las cuentas las crean los administradores (plataforma
+y negocio) con una contraseña temporal; el primer administrador de plataforma
+se crea por consola (``python -m app.cli crear-admin-plataforma``).
 
 Auditoría (Tabla 29 y extensión de la Fase 2A):
 - LOGIN: acceso concedido, con el usuario y su negocio.
@@ -18,7 +18,15 @@ from sqlalchemy.orm import Session
 from app.api.contexto import AccesoDenegado, Contexto, resolver_contexto
 from app.api.dependencias import SESION, contexto_actual, obtener_config
 from app.api.errores import ErrorApi
-from app.api.esquemas import CuentaCliente, EntradaLogin, NegocioResumen, SalidaToken, SalidaYo
+from app.api.esquemas import (
+    CuentaCliente,
+    EntradaCambioClave,
+    EntradaLogin,
+    NegocioResumen,
+    SalidaToken,
+    SalidaYo,
+)
+from app.servicios import cuentas
 from app.config import Configuracion
 from app.db.modelos import Auditoria, Negocio, Usuario
 from app.seguridad import contrasenas
@@ -75,7 +83,9 @@ def iniciar_sesion(datos: EntradaLogin, request: Request, sesion: Session = SESI
             cabeceras={"Retry-After": str(espera)}))
 
     # Se verifica siempre un hash (señuelo si el correo no existe) para no revelar qué correos existen.
-    if not contrasenas.verificar(hash_guardado, datos.password) or usuario is None:
+    # Además, la contraseña verificada debe seguir vigente (no reemplazada durante la verificación).
+    if (not contrasenas.verificar(hash_guardado, datos.password) or usuario is None
+            or not cuentas.confirmar_credencial_vigente(sesion, usuario, hash_guardado)):
         limitador.registrar_fallo(email, ip)
         rechazar_acceso(sesion, request, id_usuario, email, "CREDENCIALES_INVALIDAS",
                         ErrorApi(401, "CREDENCIALES_INVALIDAS", MENSAJE_CREDENCIALES,
@@ -87,12 +97,41 @@ def iniciar_sesion(datos: EntradaLogin, request: Request, sesion: Session = SESI
         rechazar_acceso(sesion, request, id_usuario, email, exc.motivo,
                         ErrorApi(403, "CUENTA_DESHABILITADA", exc.mensaje))
     limitador.registrar_exito(email)
-    if contrasenas.necesita_rehash(hash_guardado):
-        usuario.password_hash = contrasenas.rehashear(datos.password)
+    cuentas.rehash_si_vigente(sesion, usuario, hash_guardado, datos.password)
     _auditar(sesion, "LOGIN", request, id_usuario, contexto.id_negocio, {"rol": usuario.rol})
     # El COMMIT (auditoría y rehash) ocurre al cerrar SESION, antes de enviar la respuesta.
-    token, expira = emitir(id_usuario, usuario.rol, config)
-    return SalidaToken(access_token=token, expira_en=expira, rol=usuario.rol)
+    token, expira = emitir(id_usuario, usuario.rol, usuario.version_credenciales, config)
+    return SalidaToken(access_token=token, expira_en=expira, rol=usuario.rol,
+                       debe_cambiar_clave=usuario.debe_cambiar_clave)
+
+
+@router.post("/cambiar-clave", response_model=SalidaToken, summary="Cambiar la contraseña propia",
+             responses={422: {"description": "Contraseña actual incorrecta o nueva no válida"}})
+def cambiar_clave(datos: EntradaCambioClave, request: Request, contexto: Contexto = Depends(contexto_actual),
+                  sesion: Session = SESION, config: Configuracion = Depends(obtener_config)):
+    """Cambia la contraseña del titular, cierra todas sus sesiones anteriores y devuelve un token nuevo.
+
+    Es la única operación (junto con /auth/yo) permitida con una contraseña temporal.
+    """
+    usuario = contexto.usuario
+    limitador = request.app.state.limitador
+    espera = limitador.segundos_de_espera(usuario.email, _ip(request))
+    if espera:
+        rechazar_acceso(sesion, request, usuario.id_usuario, usuario.email, "DEMASIADOS_INTENTOS", ErrorApi(
+            429, "DEMASIADOS_INTENTOS", "Demasiados intentos fallidos; espere antes de reintentar.",
+            cabeceras={"Retry-After": str(espera)}))
+    try:
+        cuentas.cambiar_clave_propia(sesion, request, usuario, datos.clave_actual, datos.clave_nueva)
+    except ErrorApi as exc:
+        if exc.codigo == "CLAVE_ACTUAL_INCORRECTA":
+            limitador.registrar_fallo(usuario.email, _ip(request))
+            sesion.rollback()
+            _auditar(sesion, "ACCESO_DENEGADO", request, usuario.id_usuario, contexto.id_negocio,
+                     {"motivo": "CLAVE_ACTUAL_INCORRECTA", "operacion": "CAMBIO_CLAVE"})
+            sesion.commit()
+        raise
+    token, expira = emitir(usuario.id_usuario, usuario.rol, usuario.version_credenciales, config)
+    return SalidaToken(access_token=token, expira_en=expira, rol=usuario.rol, debe_cambiar_clave=False)
 
 
 @router.get("/yo", response_model=SalidaYo, summary="Datos de la sesión actual")
@@ -104,7 +143,7 @@ def yo(contexto: Contexto = Depends(contexto_actual), sesion: Session = SESION):
         nombres = dict(sesion.execute(select(Negocio.id_negocio, Negocio.nombre_comercial)
                                       .where(Negocio.id_negocio.in_(ids))).all())
     return SalidaYo(
-        id_usuario=u.id_usuario, email=u.email, rol=u.rol,
+        id_usuario=u.id_usuario, email=u.email, rol=u.rol, debe_cambiar_clave=u.debe_cambiar_clave,
         negocio=NegocioResumen.model_validate(contexto.negocio) if contexto.negocio else None,
         cuentas=[CuentaCliente(id_cliente=c.id_cliente, id_negocio=c.id_negocio, negocio=nombres[c.id_negocio],
                                nombres=c.nombres) for c in contexto.cuentas_cliente],

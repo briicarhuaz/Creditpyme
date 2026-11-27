@@ -12,6 +12,7 @@ un fallo al confirmar no podría convertirse en un error (auditoría A1 de 2B-1)
 Todas las rutas deben usar ``SESION``, nunca ``Depends(obtener_sesion)``.
 """
 
+import logging
 from collections.abc import Callable, Iterator
 
 from fastapi import Depends, Request
@@ -20,10 +21,11 @@ from sqlalchemy.orm import Session
 
 from app.config import Configuracion
 from app.db.modelos import Usuario
+from app.servicios.auditoria import denegar_con_auditoria, rechazo_auditado
 from app.seguridad.tokens import TokenInvalido, decodificar
 
 from .contexto import AccesoDenegado, Contexto, resolver_contexto
-from .errores import no_autenticado, permiso_denegado
+from .errores import ErrorApi, no_autenticado, permiso_denegado
 
 _portador = HTTPBearer(auto_error=False, description="Token obtenido en POST /auth/login")
 
@@ -39,9 +41,22 @@ def obtener_sesion(request: Request) -> Iterator[Session]:
         sesion.commit()
     except Exception:
         sesion.rollback()
+        _ejecutar_tareas(sesion, "tras_rollback")
         raise
+    else:
+        _ejecutar_tareas(sesion, "tras_commit")
     finally:
         sesion.close()
+
+
+def _ejecutar_tareas(sesion: Session, clave: str) -> None:
+    """Efectos fuera de la base (archivos) ligados al resultado de la transacción."""
+    for tarea in sesion.info.pop(clave, []):
+        try:
+            tarea()
+        except Exception:  # un efecto secundario fallido no debe alterar la respuesta ya decidida
+            logging.getLogger("creditpyme.api").exception("Falló una tarea %s", clave)
+    sesion.info.pop("tras_commit" if clave == "tras_rollback" else "tras_rollback", None)
 
 
 # Objeto único y compartido: COMMIT antes de la respuesta y la misma sesión en toda la petición.
@@ -49,6 +64,7 @@ SESION = Depends(obtener_sesion, scope="function")
 
 
 def contexto_actual(
+    request: Request,
     credenciales: HTTPAuthorizationCredentials | None = Depends(_portador),
     sesion: Session = SESION,
     config: Configuracion = Depends(obtener_config),
@@ -66,18 +82,33 @@ def contexto_actual(
     # Un token de un usuario inexistente o cuyo perfil cambió deja de ser válido.
     if usuario is None or usuario.rol != reclamos.rol:
         raise no_autenticado("TOKEN_INVALIDO", "El token de acceso no es válido.")
+    # Cambio de contraseña, desactivación, reactivación o cambio de negocio: tokens anteriores revocados.
+    # Usar un token revocado es un evento de seguridad (auditoría A7 de 2B-2).
+    if usuario.version_credenciales != reclamos.version:
+        rechazo_auditado(sesion, request, usuario.id_usuario, None, "TOKEN_REVOCADO", {"jti": reclamos.jti},
+                         no_autenticado("SESION_REVOCADA", "La sesión fue cerrada; inicie sesión nuevamente."))
     try:
-        return resolver_contexto(sesion, usuario)
+        return resolver_contexto(sesion, usuario, emitido=reclamos.emitido)
     except AccesoDenegado as exc:
         raise no_autenticado("ACCESO_REVOCADO", exc.mensaje) from exc
 
 
-def requiere_rol(*roles: str) -> Callable[..., Contexto]:
-    """Dependencia que exige uno de ``roles``; responde 403 en caso contrario."""
+def contexto_operativo(contexto: Contexto = Depends(contexto_actual)) -> Contexto:
+    """Contexto para operar: una contraseña temporal solo permite /auth/yo y /auth/cambiar-clave."""
+    if contexto.usuario.debe_cambiar_clave:
+        raise ErrorApi(403, "CAMBIO_DE_CLAVE_REQUERIDO",
+                       "Debe cambiar la contraseña temporal antes de continuar (POST /auth/cambiar-clave).")
+    return contexto
 
-    def _verificar(contexto: Contexto = Depends(contexto_actual)) -> Contexto:
+
+def requiere_rol(*roles: str) -> Callable[..., Contexto]:
+    """Dependencia que exige uno de ``roles``; responde 403 y audita el intento en caso contrario."""
+
+    def _verificar(request: Request, contexto: Contexto = Depends(contexto_operativo),
+                   sesion: Session = SESION) -> Contexto:
         if contexto.rol not in roles:
-            raise permiso_denegado()
+            denegar_con_auditoria(sesion, request, contexto, "PERMISO_INSUFICIENTE",
+                                  {"ruta": request.url.path, "metodo": request.method}, permiso_denegado())
         return contexto
 
     return _verificar

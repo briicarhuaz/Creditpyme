@@ -1,6 +1,6 @@
 # Backend (Hito 2)
 
-> **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16 en Docker, modelos SQLAlchemy 2 en `app/db/` y migraciones Alembic en [`../database/migrations/`](../database/migrations/)) y la fase 2B-1 (**API FastAPI**: conectividad, autenticación y autorización por perfil). Ventas, pagos, cronogramas, cortes y el CRUD de negocios, clientes y productos se implementarán en las fases siguientes. El diseño de la base de datos está explicado en [`../database/README.md`](../database/README.md).
+> **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16 en Docker, modelos SQLAlchemy 2 en `app/db/` y migraciones Alembic en [`../database/migrations/`](../database/migrations/)) la fase 2B-1 (**API FastAPI**: conectividad, autenticación y autorización por perfil) y la fase 2B-2 (**gestión administrativa**: negocios, usuarios y credenciales, clientes y portal, condiciones de crédito con historial y catálogo con imágenes). Ventas, cronogramas, pagos, mora real y cortes se implementarán en la fase 2B-3. El diseño de la base de datos está explicado en [`../database/README.md`](../database/README.md).
 
 ## API (`app/main.py`, `app/api/`, `app/seguridad/`)
 
@@ -15,15 +15,31 @@ cd backend
 
 Variables de entorno (archivo `.env` de la raíz, plantilla en `.env.example`): `CREDITPYME_JWT_SECRETO` (obligatorio, ≥ 32 caracteres, sin valor por defecto), `CREDITPYME_JWT_MINUTOS` (30), `CREDITPYME_ENTORNO` (`desarrollo` / `pruebas` / `produccion`) y `CREDITPYME_CORS_ORIGENES`.
 
-| Método y ruta | Perfil | Qué hace |
+La documentación completa de cada ruta está en `/docs`. Resumen:
+
+| Grupo | Rutas | Perfil |
 |---|---|---|
-| `GET /salud` | público | Consulta PostgreSQL y devuelve la versión del esquema; 503 si la base no responde |
-| `POST /auth/login` | público | Correo y contraseña → token Bearer (JWT HS256, 30 min). Audita `LOGIN` / `LOGIN_FALLIDO` |
-| `GET /auth/yo` | cualquiera autenticado | Usuario, perfil y contexto (negocio o cuentas de cliente) |
-| `GET /plataforma/negocios` | administrador de plataforma | Negocios afiliados (solo lectura) |
-| `GET /negocio/actual` | administrador de negocio | Su propio negocio |
-| `GET /negocio/clientes`, `GET /negocio/clientes/{id}` | administrador de negocio | Clientes de su negocio (404 si el cliente es de otro) |
-| `GET /cliente/cuentas`, `GET /cliente/cuentas/{id}` | cliente | Sus propias cuentas de crédito (404 si no son suyas) |
+| Salud y acceso | `GET /salud`, `POST /auth/login` (públicos); `GET /auth/yo`, `POST /auth/cambiar-clave` | cualquiera |
+| Negocios | `GET/POST /plataforma/negocios`, `GET/PATCH /plataforma/negocios/{id}`, `POST .../baja`, `POST .../reactivar`, `PUT .../administrador` | plataforma |
+| Usuarios | `GET/POST /plataforma/usuarios`, `GET /plataforma/usuarios/{id}`, `POST .../desactivar`, `.../reactivar`, `.../restablecer-clave` | plataforma |
+| Clientes | `GET /negocio/actual`; `GET/POST /negocio/clientes`, `GET/PATCH /negocio/clientes/{id}`, `POST .../desactivar`, `.../reactivar` | negocio |
+| Portal del cliente | `POST /negocio/clientes/{id}/portal`, `.../portal/desactivar`, `.../portal/reactivar`, `.../portal/restablecer-clave` | negocio |
+| Condiciones de crédito | `GET/POST /negocio/clientes/{id}/condiciones`, `GET .../condiciones/vigente` | negocio |
+| Catálogo | `GET/POST /negocio/productos`, `GET/PATCH /negocio/productos/{id}`, `POST .../baja`, `.../reactivar`, `PUT/DELETE .../imagen` | negocio |
+| Consulta del cliente | `GET /cliente/cuentas`, `GET /cliente/cuentas/{id}`, `GET /cliente/cuentas/{id}/condicion` | cliente |
+| Imágenes | `GET /medios/productos/{archivo}` | público |
+
+Reglas de la gestión (2B-2):
+
+- **Contraseña temporal**: toda cuenta creada o restablecida por un administrador la recibe; hasta cambiarla (`POST /auth/cambiar-clave`) solo se permite `/auth/yo`.
+- **Revocación permanente**: cambiar la contraseña, desactivar, **reactivar** o cambiar el negocio de una cuenta incrementa su versión de credenciales y anula todos sus tokens anteriores. Reactivar un negocio o restituir el acceso a una ficha **no** cierra las sesiones del titular en otros negocios: solo impide que un token anterior (reclamo `emi`, en microsegundos) vuelva a ver ese negocio o esa ficha.
+- **Concurrencia**: los cambios de credenciales bloquean la fila del usuario (`SELECT … FOR UPDATE`) e incrementan la versión en SQL. Un inicio de sesión confirma, sobre la fila bloqueada, que la contraseña verificada sigue vigente: si se cambió o restableció mientras tanto, falla (401). El *rehash* solo se guarda en ese mismo caso. Las desactivaciones de administradores de plataforma se serializan con un bloqueo consultivo, para que nunca quede ninguno activo por dos operaciones cruzadas.
+- **Cliente inactivo** (`estado_cliente`): no podrá comprar (fase 2B-3), pero conserva obligaciones e historial y sigue consultando su deuda. El acceso al portal se gestiona aparte, por ficha (`acceso_portal`).
+- **Cuenta de cliente de otro negocio**: el negocio solo puede **invitarla** (`POST /negocio/clientes/{id}/portal` sin contraseña); el titular la acepta o la rechaza (`GET /cliente/invitaciones`, `POST /cliente/invitaciones/{id}/aceptar` o `/rechazar`). Una cuenta compartida solo la cambian su titular o la plataforma, y el intento de otro negocio se audita.
+- **Condiciones de crédito**: se validan con el motor financiero, no se modifican (cada cambio es una versión nueva) y las ventas conservan la versión que usaron.
+- **Catálogo**: código único por negocio y baja lógica. Las imágenes PNG/JPEG/WebP de hasta 2 MiB y 4096 px por lado se **decodifican y recodifican con Pillow**, lo que elimina metadatos y contenido añadido. Se guardan fuera del repositorio (`CREDITPYME_DIR_MEDIOS`) y son públicas solo mientras su negocio está activo. `python -m app.cli limpiar-medios [--simular]` elimina los archivos huérfanos con más de una hora de antigüedad; los más recientes pueden pertenecer a una subida en curso.
+- **Auditoría**: cada alta, baja y modificación se confirma junto con la operación, incluido el cierre de la condición reemplazada. Se auditan como `ACCESO_DENEGADO` el perfil insuficiente, un recurso de otro negocio o cliente, las operaciones no permitidas sobre cuentas, la cuenta compartida y el uso de tokens revocados. Las consultas ordinarias no se auditan.
+- **Moneda**: la regla provisional que bloqueaba cambiar la moneda con deuda se **retiró** (sería una regla financiera nueva); queda para la fase 2B-3.
 
 Seguridad:
 
@@ -39,10 +55,10 @@ Seguridad:
 
 | Tema | Comportamiento actual | Decisión pendiente |
 |---|---|---|
-| Revocación | Cada petición vuelve a comprobar el usuario, su perfil y su negocio o sus cuentas: desactivar corta el acceso al instante. Pero **no es permanente**: si se reactiva la cuenta, un token anterior aún vigente (máx. 30 min) vuelve a servir. No hay lista de `jti` revocados | Si se exige invalidación permanente (p. ej. al cambiar la contraseña, que llegará en 2B-2): versión de credenciales en `usuario` o revocación por `jti` |
-| Cuenta que administra dos negocios | Se deniega el acceso (`CONTEXTO_AMBIGUO`); el esquema lo permite | `UNIQUE (id_usuario_admin)` o selección explícita del negocio |
-| Cliente dado de baja | Una ficha `INACTIVO` (o de un negocio inactivo) sale del contexto: el cliente deja de **consultar** esa cuenta, no solo de comprar | ¿Debe poder seguir consultando su deuda pendiente? |
-| Alcance de la auditoría | Se auditan `LOGIN`, `LOGIN_FALLIDO` (con motivo) y las altas por consola. No se auditan las consultas, los 401/403 de las rutas protegidas ni los 422 de validación | Definir si «todas las operaciones» incluye las consultas y las denegaciones |
+| Revocación | **Resuelto en 2B-2** con la versión de credenciales (ver arriba) | — |
+| Cuenta que administra dos negocios | **Resuelto en 2B-2**: la base admite un único negocio activo por administrador | — |
+| Cliente dado de baja | **Resuelto en 2B-2**: sigue consultando; el portal se controla con `acceso_portal` | — |
+| Alcance de la auditoría | **Resuelto en 2B-2**: operaciones que modifican el estado, accesos, rechazos de acceso y eventos de seguridad; no las consultas GET ni los 422 de validación | — |
 | Entorno | OpenAPI visible en `desarrollo` y `pruebas`; si falta `CREDITPYME_ENTORNO`, se asume `desarrollo` | En despliegue, declarar siempre `CREDITPYME_ENTORNO=produccion` |
 
 Responsabilidades previstas del backend (ver [`../docs/arquitectura/`](../docs/arquitectura/)):

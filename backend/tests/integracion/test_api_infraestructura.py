@@ -22,7 +22,7 @@ def test_conectividad_real_http_fastapi_sqlalchemy_postgresql(motor):
     with TestClient(app) as http:
         r = http.get("/salud")
     assert r.status_code == 200
-    assert r.json() == {"estado": "ok", "base_datos": "ok", "version_esquema": "0001"}
+    assert r.json() == {"estado": "ok", "base_datos": "ok", "version_esquema": "0002"}
     with motor.connect() as c:
         assert c.execute(text("SELECT current_database()")).scalar() == app.state.motor.url.database
 

@@ -29,8 +29,9 @@ class Escenario:
     multi_b: Cliente
     inactivo: Usuario        # cuenta INACTIVA (rol NEGOCIO, negocio activo)
     admin_negocio_inactivo: Usuario
-    cliente_inactivo: Usuario  # su única ficha de cliente está INACTIVA
-    admin_ambiguo: Usuario     # administra dos negocios activos
+    cliente_inactivo: Usuario  # su única ficha está INACTIVA para comprar (sigue pudiendo consultar)
+    cliente_sin_portal: Usuario  # su única ficha tiene el acceso al portal retirado
+    admin_historico: Usuario   # administra un negocio activo y otro dado de baja (histórico)
 
 
 def usuario(s: Session, email: str, rol: str, estado: str = "ACTIVO", hash_clave: str = _HASH) -> Usuario:
@@ -78,9 +79,12 @@ def poblar(s: Session) -> Escenario:
     negocio(s, admin_neg_inactivo, "Negocio dado de baja", "20444444444", estado="INACTIVO")
     cli_inactivo = usuario(s, "cliente.inactivo@correo.pe", "CLIENTE")
     cliente(s, neg_a, cli_inactivo, "40000006", "Cliente inactivo", estado="INACTIVO")
-    ambiguo = usuario(s, "admin@doble.pe", "NEGOCIO")
-    negocio(s, ambiguo, "Negocio doble 1", "20555555555")
-    negocio(s, ambiguo, "Negocio doble 2", "20666666666")
+    sin_portal = usuario(s, "cliente.sinportal@correo.pe", "CLIENTE")
+    ficha = cliente(s, neg_a, sin_portal, "40000007", "Cliente sin portal")
+    ficha.acceso_portal = "INACTIVO"
+    historico = usuario(s, "admin@doble.pe", "NEGOCIO")
+    negocio(s, historico, "Negocio vigente", "20555555555")
+    negocio(s, historico, "Negocio anterior dado de baja", "20666666666", estado="INACTIVO")
     s.commit()
     return Escenario(plataforma, admin_a, admin_b, neg_a, neg_b, c_a1, c_a2, c_b1, m_a, m_b,
-                     inactivo, admin_neg_inactivo, cli_inactivo, ambiguo)
+                     inactivo, admin_neg_inactivo, cli_inactivo, sin_portal, historico)

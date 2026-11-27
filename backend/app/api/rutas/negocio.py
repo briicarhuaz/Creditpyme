@@ -1,0 +1,224 @@
+"""Administrador de negocio: clientes, portal, condiciones de crédito y catálogo (Fase 2B-2, C, D y E).
+
+Aislamiento: ninguna ruta recibe el negocio; sale del contexto autenticado. Un
+recurso de otro negocio responde 404 y se audita como ACCESO_DENEGADO.
+"""
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Path, Request, status
+from sqlalchemy.orm import Session
+
+from app.api.contexto import Contexto
+from app.api.dependencias import SESION, obtener_config, solo_negocio
+from app.api.errores import ErrorApi, no_encontrado
+from app.api.esquemas import (
+    ClienteResumen,
+    EntradaClave,
+    EntradaCliente,
+    EntradaClienteCambios,
+    EntradaCondicion,
+    EntradaPortal,
+    EntradaProducto,
+    EntradaProductoCambios,
+    NegocioResumen,
+    SalidaCondicion,
+    SalidaPortal,
+    SalidaProducto,
+)
+from app.config import Configuracion
+from app.servicios import catalogo, clientes, condiciones
+
+router = APIRouter(prefix="/negocio", tags=["administrador de negocio"])
+IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
+Estado = Literal["ACTIVO", "INACTIVO"]
+
+
+@router.get("/actual", response_model=NegocioResumen, summary="Negocio que administra la sesión")
+def negocio_actual(ctx: Contexto = Depends(solo_negocio)):
+    return ctx.negocio
+
+
+# ---------------- Clientes ----------------
+
+@router.get("/clientes", response_model=list[ClienteResumen], summary="Clientes del propio negocio")
+def listar_clientes(estado: Estado | None = None, ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    return clientes.listar(sesion, ctx, estado)
+
+
+@router.post("/clientes", response_model=ClienteResumen, status_code=status.HTTP_201_CREATED,
+             summary="Registrar un cliente")
+def crear_cliente(datos: EntradaCliente, request: Request, ctx: Contexto = Depends(solo_negocio),
+                  sesion: Session = SESION):
+    return clientes.crear(sesion, request, ctx, datos.model_dump())
+
+
+@router.get("/clientes/{id_cliente}", response_model=ClienteResumen, summary="Un cliente del propio negocio")
+def obtener_cliente(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                    sesion: Session = SESION):
+    return clientes.obtener_propio(sesion, request, ctx, id_cliente)
+
+
+@router.patch("/clientes/{id_cliente}", response_model=ClienteResumen, summary="Actualizar datos del cliente")
+def modificar_cliente(id_cliente: IdRegistro, datos: EntradaClienteCambios, request: Request,
+                      ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    return clientes.modificar(sesion, request, ctx, ficha, datos.model_dump(exclude_unset=True))
+
+
+@router.post("/clientes/{id_cliente}/desactivar", response_model=ClienteResumen,
+             summary="Desactivar un cliente (no podrá comprar al crédito)")
+def desactivar_cliente(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                       sesion: Session = SESION):
+    """No borra obligaciones ni historial; el cliente sigue pudiendo consultar su deuda en el portal."""
+    return clientes.cambiar_estado(sesion, request, ctx, clientes.obtener_propio(sesion, request, ctx, id_cliente), False)
+
+
+@router.post("/clientes/{id_cliente}/reactivar", response_model=ClienteResumen, summary="Reactivar un cliente")
+def reactivar_cliente(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                      sesion: Session = SESION):
+    return clientes.cambiar_estado(sesion, request, ctx, clientes.obtener_propio(sesion, request, ctx, id_cliente), True)
+
+
+# ---------------- Portal del cliente ----------------
+
+@router.post("/clientes/{id_cliente}/portal", response_model=SalidaPortal, status_code=status.HTTP_201_CREATED,
+             summary="Habilitar la cuenta de portal del cliente")
+def habilitar_portal(id_cliente: IdRegistro, datos: EntradaPortal, request: Request,
+                     ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    """Correo nuevo: crea la cuenta con contraseña temporal. Correo de una cuenta de cliente existente
+    (cliente de otro negocio): le envía una INVITACIÓN que su titular acepta desde su portal; hasta entonces
+    no se vincula (no envíe contraseña). ``/portal/desactivar`` cancela una invitación pendiente."""
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    ficha, creada = clientes.habilitar_portal(sesion, request, ctx, ficha, datos.email, datos.password)
+    return SalidaPortal(cliente=ClienteResumen.model_validate(ficha), cuenta_creada=creada,
+                        invitacion_pendiente=not creada)
+
+
+@router.post("/clientes/{id_cliente}/portal/desactivar", response_model=ClienteResumen,
+             summary="Retirar el acceso al portal (solo en este negocio)")
+def desactivar_portal(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                      sesion: Session = SESION):
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    return clientes.cambiar_acceso_portal(sesion, request, ctx, ficha, False)
+
+
+@router.post("/clientes/{id_cliente}/portal/reactivar", response_model=ClienteResumen,
+             summary="Restituir el acceso al portal")
+def reactivar_portal(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                     sesion: Session = SESION):
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    return clientes.cambiar_acceso_portal(sesion, request, ctx, ficha, True)
+
+
+@router.post("/clientes/{id_cliente}/portal/restablecer-clave", response_model=ClienteResumen,
+             summary="Asignar una contraseña temporal al portal del cliente")
+def restablecer_clave_portal(id_cliente: IdRegistro, datos: EntradaClave, request: Request,
+                             ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    """Solo si la cuenta no es también cliente de otro negocio."""
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    return clientes.restablecer_clave_portal(sesion, request, ctx, ficha, datos.password)
+
+
+# ---------------- Condiciones de crédito ----------------
+
+@router.get("/clientes/{id_cliente}/condiciones", response_model=list[SalidaCondicion],
+            summary="Historial de condiciones de crédito (la más reciente primero)")
+def historial_condiciones(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                          sesion: Session = SESION):
+    return condiciones.historial(sesion, clientes.obtener_propio(sesion, request, ctx, id_cliente))
+
+
+@router.get("/clientes/{id_cliente}/condiciones/vigente", response_model=SalidaCondicion,
+            summary="Condición de crédito vigente")
+def condicion_vigente(id_cliente: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                      sesion: Session = SESION):
+    vigente = condiciones.vigente(sesion, clientes.obtener_propio(sesion, request, ctx, id_cliente))
+    if vigente is None:
+        raise no_encontrado("condición de crédito vigente")
+    return vigente
+
+
+@router.post("/clientes/{id_cliente}/condiciones", response_model=SalidaCondicion,
+             status_code=status.HTTP_201_CREATED, summary="Registrar una nueva versión de la condición de crédito")
+def registrar_condicion(id_cliente: IdRegistro, datos: EntradaCondicion, request: Request,
+                        ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    """No modifica la condición anterior: la cierra (HISTORICA) y registra la nueva como vigente."""
+    ficha = clientes.obtener_propio(sesion, request, ctx, id_cliente)
+    entrada = datos.model_dump()
+    return condiciones.registrar_condicion(sesion, request, ctx, ficha, entrada)
+
+
+# ---------------- Catálogo ----------------
+
+@router.get("/productos", response_model=list[SalidaProducto], summary="Catálogo del negocio")
+def listar_productos(estado: Estado | None = None, tipo: Literal["PRODUCTO", "SERVICIO"] | None = None,
+                     modalidad: Literal["UNICO", "CUOTAS", "AMBAS"] | None = None,
+                     ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    return catalogo.listar(sesion, ctx, estado, tipo, modalidad)
+
+
+@router.post("/productos", response_model=SalidaProducto, status_code=status.HTTP_201_CREATED,
+             summary="Registrar un producto o servicio")
+def crear_producto(datos: EntradaProducto, request: Request, ctx: Contexto = Depends(solo_negocio),
+                   sesion: Session = SESION):
+    return catalogo.crear(sesion, request, ctx, datos.model_dump())
+
+
+@router.get("/productos/{id_producto}", response_model=SalidaProducto, summary="Un producto del catálogo")
+def obtener_producto(id_producto: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                     sesion: Session = SESION):
+    return catalogo.obtener_propio(sesion, request, ctx, id_producto)
+
+
+@router.patch("/productos/{id_producto}", response_model=SalidaProducto, summary="Modificar un producto")
+def modificar_producto(id_producto: IdRegistro, datos: EntradaProductoCambios, request: Request,
+                       ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    producto = catalogo.obtener_propio(sesion, request, ctx, id_producto)
+    return catalogo.modificar(sesion, request, ctx, producto, datos.model_dump(exclude_unset=True))
+
+
+@router.post("/productos/{id_producto}/baja", response_model=SalidaProducto, summary="Dar de baja un producto")
+def dar_de_baja_producto(id_producto: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                         sesion: Session = SESION):
+    return catalogo.cambiar_estado(sesion, request, ctx, catalogo.obtener_propio(sesion, request, ctx, id_producto), False)
+
+
+@router.post("/productos/{id_producto}/reactivar", response_model=SalidaProducto, summary="Reactivar un producto")
+def reactivar_producto(id_producto: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                       sesion: Session = SESION):
+    return catalogo.cambiar_estado(sesion, request, ctx, catalogo.obtener_propio(sesion, request, ctx, id_producto), True)
+
+
+async def cuerpo_imagen(request: Request) -> bytes:
+    """Lee el cuerpo con un límite: no carga en memoria más de 2 MiB + 1 byte."""
+    declarado = request.headers.get("content-length")
+    if declarado and declarado.isdigit() and int(declarado) > catalogo.TAMANO_MAXIMO_IMAGEN:
+        raise ErrorApi(413, "IMAGEN_DEMASIADO_GRANDE", "La imagen supera el máximo de 2 MiB.")
+    partes, total = [], 0
+    async for trozo in request.stream():
+        total += len(trozo)
+        if total > catalogo.TAMANO_MAXIMO_IMAGEN:
+            raise ErrorApi(413, "IMAGEN_DEMASIADO_GRANDE", "La imagen supera el máximo de 2 MiB.")
+        partes.append(trozo)
+    return b"".join(partes)
+
+
+@router.put("/productos/{id_producto}/imagen", response_model=SalidaProducto,
+            summary="Subir o reemplazar la imagen (cuerpo binario PNG, JPEG o WebP; máx. 2 MiB)",
+            openapi_extra={"requestBody": {"required": True, "content": {
+                t: {"schema": {"type": "string", "format": "binary"}} for t in catalogo.TIPOS_IMAGEN}}})
+def subir_imagen(id_producto: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                 sesion: Session = SESION, config: Configuracion = Depends(obtener_config),
+                 contenido: bytes = Depends(cuerpo_imagen)):
+    # El cuerpo se lee DESPUÉS de autenticar y autorizar (orden de las dependencias).
+    producto = catalogo.obtener_propio(sesion, request, ctx, id_producto)
+    return catalogo.guardar_imagen(sesion, request, ctx, producto, contenido, request.headers.get("content-type"),
+                                   config.dir_medios)
+
+
+@router.delete("/productos/{id_producto}/imagen", response_model=SalidaProducto, summary="Quitar la imagen")
+def quitar_imagen(id_producto: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
+                  sesion: Session = SESION, config: Configuracion = Depends(obtener_config)):
+    producto = catalogo.obtener_propio(sesion, request, ctx, id_producto)
+    return catalogo.quitar_imagen(sesion, request, ctx, producto, config.dir_medios)

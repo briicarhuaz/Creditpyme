@@ -1,13 +1,48 @@
-"""Esquemas de entrada y salida (Pydantic)."""
+"""Esquemas de entrada y salida (Pydantic).
 
-from datetime import date, datetime
+- Ninguna salida incluye contraseñas, hashes ni tokens (salvo el token de acceso del login).
+- Importes y tasas son ``Decimal`` con dígitos y decimales acotados (los de las
+  columnas NUMERIC): un valor con decimales de más se rechaza, no se redondea.
+  En JSON se devuelven como texto, sin pasar por float.
+- ``extra="forbid"``: un campo no previsto (por ejemplo, intentar cambiar el RUC o
+  el negocio) se rechaza con 422.
+"""
 
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import date, datetime, time
+from decimal import Decimal
+from typing import Annotated, ClassVar, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.db.modelos import PERIODOS
+
+Periodo = Literal["DIARIO", "QUINCENAL", "MENSUAL", "BIMESTRAL", "TRIMESTRAL", "CUATRIMESTRAL", "SEMESTRAL", "ANUAL"]
+assert set(Periodo.__args__) == set(PERIODOS)  # mismo dominio que la base y el motor
+
+Monto = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]
+MontoPositivo = Annotated[Decimal, Field(max_digits=12, decimal_places=2, gt=0)]
+TasaPorcentual = Annotated[Decimal, Field(max_digits=12, decimal_places=9, ge=0)]
+Texto = lambda maximo, minimo=1: Annotated[str, Field(min_length=minimo, max_length=maximo)]  # noqa: E731
 
 
 class Esquema(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
+
+class EsquemaCambios(Esquema):
+    """PATCH: un campo omitido no cambia; ``null`` solo se admite en los campos opcionales del modelo."""
+
+    NO_NULOS: ClassVar[tuple[str, ...]] = ()
+
+    @model_validator(mode="after")
+    def _sin_nulos_obligatorios(self):
+        nulos = [c for c in self.NO_NULOS if c in self.model_fields_set and getattr(self, c) is None]
+        if nulos:
+            raise ValueError(f"no se admite null en: {', '.join(nulos)}")
+        return self
+
+
+# ---------------- Autenticación ----------------
 
 class EntradaLogin(Esquema):
     email: str = Field(min_length=3, max_length=120, examples=["admin@santarosa.pe"])
@@ -19,7 +54,37 @@ class SalidaToken(Esquema):
     token_type: str = "bearer"
     expira_en: datetime
     rol: str
+    debe_cambiar_clave: bool = False
 
+
+class EntradaCambioClave(Esquema):
+    clave_actual: str = Field(min_length=1, max_length=128)
+    clave_nueva: str = Field(min_length=10, max_length=128)
+
+
+class EntradaClave(Esquema):
+    password: str = Field(min_length=10, max_length=128, description="Contraseña temporal")
+
+
+# ---------------- Usuarios ----------------
+
+class SalidaUsuario(Esquema):
+    id_usuario: int
+    email: str
+    rol: str
+    estado: str
+    fecha_registro: datetime
+    debe_cambiar_clave: bool
+
+
+class EntradaUsuario(Esquema):
+    email: Texto(120, 3)
+    password: str = Field(min_length=10, max_length=128, description="Contraseña temporal")
+    rol: Literal["PLATAFORMA", "NEGOCIO"] = Field(
+        description="Las cuentas de cliente se crean desde la ficha del cliente (POST /negocio/clientes/{id}/portal)")
+
+
+# ---------------- Negocios ----------------
 
 class NegocioResumen(Esquema):
     id_negocio: int
@@ -31,6 +96,42 @@ class NegocioResumen(Esquema):
     zona_horaria: str
 
 
+class NegocioDetalle(NegocioResumen):
+    id_usuario_admin: int
+    representante: str
+    fecha_baja: date | None
+
+
+class EntradaAdministrador(Esquema):
+    email: Texto(120, 3)
+    password: str = Field(min_length=10, max_length=128, description="Contraseña temporal")
+
+
+class EntradaNegocio(Esquema):
+    nombre_comercial: Texto(100)
+    ruc: str = Field(pattern=r"^[0-9]{11}$", description="RUC de 11 dígitos")
+    rubro: Texto(80)
+    representante: Texto(100)
+    zona_horaria: str | None = Field(default=None, max_length=64, examples=["America/Lima"])
+    administrador: EntradaAdministrador | None = Field(default=None, description="Cuenta nueva del administrador")
+    id_usuario_admin: int | None = Field(default=None, gt=0, description="O una cuenta NEGOCIO existente sin negocio activo")
+
+
+class EntradaNegocioCambios(EsquemaCambios):
+    NO_NULOS = ("nombre_comercial", "rubro", "representante", "zona_horaria")
+
+    nombre_comercial: Texto(100) | None = None
+    rubro: Texto(80) | None = None
+    representante: Texto(100) | None = None
+    zona_horaria: str | None = Field(default=None, max_length=64)
+
+
+class EntradaCambioAdministrador(Esquema):
+    id_usuario_admin: int = Field(gt=0)
+
+
+# ---------------- Clientes ----------------
+
 class ClienteResumen(Esquema):
     id_cliente: int
     id_negocio: int
@@ -39,6 +140,44 @@ class ClienteResumen(Esquema):
     telefono: str | None
     email: str | None
     estado_cliente: str
+    acceso_portal: str
+    id_usuario: int | None = None
+    invitacion_pendiente: bool = False
+
+
+class EntradaCliente(Esquema):
+    nombres: Texto(120)
+    documento_identidad: str = Field(pattern=r"^[A-Za-z0-9]{1,12}$", description="DNI o carné de extranjería")
+    telefono: str | None = Field(default=None, pattern=r"^[0-9+()\- ]{6,15}$")
+    email: str | None = Field(default=None, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class EntradaClienteCambios(EsquemaCambios):
+    NO_NULOS = ("nombres", "documento_identidad")
+
+    nombres: Texto(120) | None = None
+    documento_identidad: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{1,12}$")
+    telefono: str | None = Field(default=None, pattern=r"^[0-9+()\- ]{6,15}$")
+    email: str | None = Field(default=None, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class EntradaPortal(Esquema):
+    email: Texto(120, 3)
+    password: str | None = Field(default=None, min_length=10, max_length=128,
+                                 description="Contraseña temporal; omítala si la cuenta ya existe en otro negocio")
+
+
+class SalidaPortal(Esquema):
+    cliente: ClienteResumen
+    cuenta_creada: bool
+    invitacion_pendiente: bool = False
+
+
+class Invitacion(Esquema):
+    id_cliente: int
+    id_negocio: int
+    negocio: str
+    nombres: str
 
 
 class CuentaCliente(Esquema):
@@ -52,8 +191,98 @@ class SalidaYo(Esquema):
     id_usuario: int
     email: str
     rol: str
+    debe_cambiar_clave: bool = False
     negocio: NegocioResumen | None = None
     cuentas: list[CuentaCliente] = []
+
+
+# ---------------- Condiciones de crédito ----------------
+
+class EntradaTasa(Esquema):
+    tipo: Literal["NOMINAL", "EFECTIVA"]
+    valor: TasaPorcentual = Field(description="En porcentaje: 28.5 = 28.5 %")
+    periodo: Periodo
+    capitalizacion: Periodo | None = Field(default=None, description="Obligatoria si la tasa es nominal")
+
+
+class EntradaCondicion(Esquema):
+    moneda: Literal["PEN", "USD"] = "PEN"
+    limite_credito: MontoPositivo
+    plazo_maximo_meses: int = Field(ge=1, le=36)
+    tasa_compensatoria: EntradaTasa
+    tasa_moratoria: EntradaTasa
+    dia_corte: int = Field(ge=1, le=31)
+    hora_corte: time = Field(default=time(23, 59), description="Hora local del negocio, HH:MM")
+    dia_pago: int = Field(ge=1, le=31)
+
+
+class SalidaCondicion(Esquema):
+    id_condicion: int
+    id_cliente: int
+    estado_condicion: str
+    fecha_registro: datetime
+    fecha_fin_vigencia: datetime | None
+    moneda: str
+    limite_credito: Decimal
+    plazo_maximo_meses: int
+    tipo_tasa_compensatoria: str
+    valor_tasa_compensatoria: Decimal
+    periodo_tasa_compensatoria: str
+    frecuencia_capitalizacion: str | None
+    tipo_tasa_moratoria: str
+    valor_tasa_moratoria: Decimal
+    periodo_tasa_moratoria: str
+    frecuencia_capitalizacion_moratoria: str | None
+    dia_corte: int
+    hora_corte: time
+    dia_pago: int
+
+
+# ---------------- Catálogo ----------------
+
+class EntradaProducto(Esquema):
+    codigo: Texto(20)
+    tipo: Literal["PRODUCTO", "SERVICIO"] = "PRODUCTO"
+    descripcion: Texto(150)
+    detalle: str | None = Field(default=None, max_length=300)
+    proveedor: str | None = Field(default=None, max_length=100)
+    marca: str | None = Field(default=None, max_length=80)
+    unidad_medida: Texto(40)
+    precio_contado: Annotated[Decimal, Field(max_digits=12, decimal_places=2, ge=0)] | None = None
+    precio_credito: MontoPositivo
+    modalidad_venta: Literal["UNICO", "CUOTAS", "AMBAS"] = "AMBAS"
+
+
+class EntradaProductoCambios(EsquemaCambios):
+    NO_NULOS = ("codigo", "tipo", "descripcion", "unidad_medida", "precio_credito", "modalidad_venta")
+
+    codigo: Texto(20) | None = None
+    tipo: Literal["PRODUCTO", "SERVICIO"] | None = None
+    descripcion: Texto(150) | None = None
+    detalle: str | None = Field(default=None, max_length=300)
+    proveedor: str | None = Field(default=None, max_length=100)
+    marca: str | None = Field(default=None, max_length=80)
+    unidad_medida: Texto(40) | None = None
+    precio_contado: Annotated[Decimal, Field(max_digits=12, decimal_places=2, ge=0)] | None = None
+    precio_credito: MontoPositivo | None = None
+    modalidad_venta: Literal["UNICO", "CUOTAS", "AMBAS"] | None = None
+
+
+class SalidaProducto(Esquema):
+    id_producto: int
+    id_negocio: int
+    codigo: str
+    tipo: str
+    descripcion: str
+    detalle: str | None
+    proveedor: str | None
+    marca: str | None
+    imagen_url: str | None
+    unidad_medida: str
+    precio_contado: Decimal | None
+    precio_credito: Decimal
+    modalidad_venta: str
+    estado: str
 
 
 class SalidaSalud(Esquema):

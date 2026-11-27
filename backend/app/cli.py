@@ -61,10 +61,21 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="comando", required=True)
     admin = sub.add_parser("crear-admin-plataforma", help="Crea una cuenta de administrador de plataforma")
     admin.add_argument("--email", required=True)
+    medios = sub.add_parser("limpiar-medios", help="Elimina imágenes del catálogo que ningún producto usa")
+    medios.add_argument("--simular", action="store_true", help="Solo lista los archivos, sin borrarlos")
     args = parser.parse_args(argv)
 
     motor = crear_motor(url=url_base_datos())
     try:
+        if args.comando == "limpiar-medios":
+            from app.config import Configuracion
+            from app.servicios.catalogo import reconciliar_medios
+            directorio = Configuracion.desde_entorno().dir_medios
+            with crear_fabrica_sesiones(motor)() as sesion:
+                huerfanos = reconciliar_medios(sesion, directorio, eliminar=not args.simular)
+            accion = "Se eliminarían" if args.simular else "Eliminados"
+            print(f"{accion} {len(huerfanos)} archivo(s) huérfano(s) en {directorio / 'productos'}")
+            return 0
         with crear_fabrica_sesiones(motor)() as sesion, sesion.begin():
             usuario = crear_admin_plataforma(sesion, args.email, _leer_clave())
         print(f"Cuenta de plataforma creada: {usuario.email} (id {usuario.id_usuario})")

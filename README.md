@@ -4,7 +4,9 @@
 
 **Prototipo en línea:** https://briicarhuaz.github.io/Creditpyme/
 
-> **Estado actual (Hito 1):** prototipo navegable con **datos simulados**. No tiene backend ni base de datos en funcionamiento; esos componentes se implementarán en el Hito 2.
+> **Estado actual:** fases **3A y 3B del Hito 2 implementadas**, con aplicación funcional en [`frontend/`](frontend/), FastAPI y PostgreSQL 0005. Abrir **http://127.0.0.1:8000/app/** con el backend en ejecución. Incluye acceso por perfil, administración, clientes, catálogo con imágenes, condiciones, ventas y cronogramas. La integración visual de pagos, mora y cortes queda para el siguiente bloque. GitHub Pages sigue mostrando el **prototipo simulado del Hito 1**, no la aplicación conectada.
+
+Uso y configuración: [`frontend/README.md`](frontend/README.md), [`backend/README.md`](backend/README.md) y [plan de integración](docs/arquitectura/plan-integracion-frontend.md). No hay cuentas de demostración ni contraseñas reales embebidas en el frontend. Las secciones del prototipo que siguen conservan la referencia de lo entregado en el Hito 1.
 
 ## El problema
 
@@ -77,11 +79,11 @@ Creditpyme/
 │   ├── requisitos/      perfiles, reglas financieras, Product Backlog, casos de uso y BPMN
 │   └── arquitectura/    arquitectura por capas y flujo de los algoritmos
 ├── prototipo-v3/        prototipo aprobado (HTML, CSS y JavaScript) — publicado en GitHub Pages
-├── frontend/            aplicación web del Hito 2 (por implementar)
-├── backend/             API REST del Hito 2 (por implementar)
+├── frontend/            aplicación web funcional del Hito 2, fases 3A y 3B
+├── backend/             API REST y motor financiero del Hito 2
 ├── database/
 │   ├── design/          modelo entidad-relación y script DDL de PostgreSQL
-│   └── migrations/      migraciones del Hito 2 (por implementar)
+│   └── migrations/      migraciones Alembic del Hito 2 (0001–0005)
 ├── tests/               pruebas de enlaces y navegación del prototipo
 └── .github/workflows/   publicación automática del prototipo en GitHub Pages
 ```

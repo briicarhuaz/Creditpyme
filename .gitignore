@@ -45,3 +45,6 @@ backend/medios/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Capturas y trazas de navegador de las pruebas de integración (datos ficticios).
+/tests/evidencias/

@@ -1,0 +1,60 @@
+/* CreditPyme v3 — tokens del sistema visual «fintech premium oscuro». */
+:root {
+  color-scheme: dark;
+
+  /* Profundidades (verde-carbón, de lo más profundo a lo más elevado) */
+  --ink-0: #050d0b;
+  --ink-1: #08130f;
+  --ink-2: #0c1a16;
+  --ink-3: #11221d;
+  --ink-4: #172c26;
+  --ink-5: #1f3830;
+
+  /* Marca */
+  --em-200: #a7f3d0;
+  --em-300: #6ee7b7;
+  --em-400: #34d399;
+  --em-500: #10b981;
+  --em-600: #059669;
+  --em-700: #047857;
+  --em-900: #064e3b;
+  --brand: var(--em-400);
+  --brand-strong: var(--em-500);
+  --brand-glow: rgba(52, 211, 153, .35);
+
+  /* Texto (blanco cálido) */
+  --text: #f4f1ea;
+  --text-2: #b9c4bf;
+  --text-3: #8a9792;
+  --text-4: #64716c;
+
+  /* Líneas y superficies translúcidas */
+  --line: rgba(232, 245, 239, .08);
+  --line-2: rgba(232, 245, 239, .14);
+  --glass: rgba(20, 38, 32, .62);
+  --glass-hi: rgba(255, 255, 255, .035);
+
+  /* Estados (siempre con texto o ícono) */
+  --ok: #4ade80;   --ok-bg: rgba(74, 222, 128, .12);
+  --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, .12);
+  --bad: #f87171;  --bad-bg: rgba(248, 113, 113, .12);
+  --info: #9fb3ab; --info-bg: rgba(159, 179, 171, .12);
+
+  /* Tipografía */
+  --font-display: "Manrope", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* Forma */
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 10px 30px rgba(0, 0, 0, .25);
+  --shadow-2: 0 24px 60px rgba(0, 0, 0, .45), 0 2px 8px rgba(0, 0, 0, .3);
+  --focus: 0 0 0 3px rgba(52, 211, 153, .35);
+
+  --container: 1360px;
+  --header-h: 68px;
+}

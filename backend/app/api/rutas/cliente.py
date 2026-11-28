@@ -14,15 +14,37 @@ from app.api.dependencias import SESION, obtener_reloj, solo_cliente
 from app.api.errores import no_encontrado
 from app.api.esquemas import (
     ClienteResumen, EstadoObligacion, Invitacion, SalidaCondicion, SalidaHistorialPago, SalidaObligaciones,
-    SalidaEstadoCuenta, SalidaEstadoCuentaResumen, SalidaMovimiento,
+    SalidaEstadoCuenta, SalidaEstadoCuentaResumen, SalidaMovimiento, SalidaVenta,
 )
-from app.db.modelos import Cliente, EstadoCuenta, Negocio
-from app.servicios import clientes, condiciones, cortes, pagos
+from app.db.modelos import Cliente, EstadoCuenta, Negocio, Venta
+from app.servicios import clientes, condiciones, cortes, pagos, ventas
+from sqlalchemy import select
 from app.servicios.auditoria import denegar_con_auditoria
 from app.servicios.reloj import Reloj
 
 router = APIRouter(prefix="/cliente", tags=["cliente"])
 IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
+
+
+@router.get("/ventas", response_model=list[SalidaVenta], summary="Ventas y cronogramas de las cuentas propias")
+def mis_ventas(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
+               ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+    cuentas = pagos.cuentas_propias(ctx, id_negocio)
+    filas = sesion.scalars(select(Venta).where(Venta.id_cliente.in_([c.id_cliente for c in cuentas]))
+                           .order_by(Venta.id_venta.desc()))
+    return [ventas.presentar(sesion, v) for v in filas]
+
+
+@router.get("/ventas/{id_venta}", response_model=SalidaVenta, summary="Cronograma de una venta propia")
+def mi_venta(id_venta: IdRegistro, request: Request, ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+    venta = sesion.get(Venta, id_venta)
+    if venta is not None and any(c.id_cliente == venta.id_cliente and c.id_negocio == venta.id_negocio
+                                 for c in ctx.cuentas_cliente):
+        return ventas.presentar(sesion, venta)
+    if venta is not None:
+        denegar_con_auditoria(sesion, request, ctx, "VENTA_DE_OTRO_CLIENTE", {"id_venta": id_venta},
+                              no_encontrado("venta"))
+    raise no_encontrado("venta")
 
 
 @router.get("/estados-cuenta", response_model=list[SalidaEstadoCuentaResumen], summary="Estados de cuenta propios")

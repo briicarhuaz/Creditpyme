@@ -37,6 +37,7 @@ from app.api.esquemas import (
     SalidaProducto,
     SalidaRegistroPago,
     SalidaVenta,
+    SalidaSimulacionVenta,
 )
 from app.config import Configuracion
 from app.servicios import catalogo, clientes, condiciones, cortes, pagos, ventas
@@ -119,6 +120,13 @@ def historial_pagos(id_cliente: IdRegistro, request: Request, ctx: Contexto = De
 
 
 # ---------------- Ventas ----------------
+
+
+@router.post("/ventas/simulacion", response_model=SalidaSimulacionVenta,
+             summary="Previsualizar una venta sin registrarla")
+def simular_venta(datos: EntradaVenta, request: Request, ctx: Contexto = Depends(solo_negocio),
+                  sesion: Session = SESION, reloj: Reloj = Depends(obtener_reloj)):
+    return ventas.simular(sesion, request, ctx, datos.model_dump(), reloj)
 
 @router.post("/ventas", response_model=SalidaVenta, status_code=status.HTTP_201_CREATED,
              responses={200: {"model": SalidaVenta}}, summary="Registrar una venta al crédito")

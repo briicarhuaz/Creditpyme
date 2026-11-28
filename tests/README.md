@@ -11,4 +11,19 @@ La URL puede ser la del servidor local (`http://127.0.0.1:8731/prototipo-v3/`) o
 
 ## Hito 2
 
-Las pruebas unitarias del motor financiero están en [`../backend/tests/`](../backend/tests/), junto al código que prueban, y usan como valores esperados los casos verificados del Hito 1. Instrucciones en [`../backend/README.md`](../backend/README.md#ejecutar-las-pruebas). Las pruebas de integración de la API se agregarán en la fase siguiente.
+Las pruebas unitarias del motor financiero y las pruebas PostgreSQL/API están en [`../backend/tests/`](../backend/tests/). Usan la base aislada `creditpyme_pruebas`; `CREDITPYME_INTEGRACION_OBLIGATORIA=1` evita omisiones si falta conectividad. Nunca se ejecutan fixtures destructivas sobre desarrollo.
+
+### Aplicación funcional 3A y 3B
+
+`test_contratos_frontend.py` valida los ajustes de API. `test_frontend_navegador.py` inicia Uvicorn local y ejecuta [`frontend-e2e.cjs`](frontend-e2e.cjs) con Node, Playwright y Edge en Windows (Chromium en otros sistemas). Usa cuentas ficticias, commits reales y comprobación posterior en otra conexión SQL. No utiliza credenciales de desarrollo.
+
+Node debe poder resolver `playwright`. En Codex se usa el paquete ya incluido en el runtime: declarar `NODE_PATH` con la ruta de paquetes obtenida mediante `load_workspace_dependencies`, sin instalar dependencias. Fuera de Codex se usa la instalación de Playwright del entorno de pruebas.
+
+```powershell
+# Desde backend/, con Node y Playwright disponibles:
+$env:CREDITPYME_INTEGRACION_OBLIGATORIA='1'
+$env:CREDITPYME_EVIDENCIAS=(Join-Path (Resolve-Path ..) 'tests\evidencias\3a-3b')
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider
+```
+
+Sin `CREDITPYME_EVIDENCIAS`, las capturas quedan en el directorio temporal de pytest. Con esa configuración se conservan ocho capturas y `resultado.json`, excluidos de Git. Si falta Node/Playwright o no inicia el navegador, el test falla; no informa un recorrido omitido como aprobado.

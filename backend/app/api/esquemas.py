@@ -334,8 +334,7 @@ class SalidaObligacionVenta(Esquema):
     estado: str
 
 
-class SalidaVenta(Esquema):
-    id_venta: int
+class SalidaSimulacionVenta(Esquema):
     id_cliente: int
     modalidad_financiamiento: str
     num_cuotas: int
@@ -346,11 +345,17 @@ class SalidaVenta(Esquema):
     fecha_hora_venta: datetime
     fecha_corte_ciclo: datetime
     fecha_pago_ciclo: date
-    estado: str
     detalles: list[SalidaDetalleVenta]
     obligaciones: list[SalidaObligacionVenta]
     credito_utilizado: Decimal
     credito_disponible: Decimal
+    moneda: str
+    condicion_original: SalidaCondicion
+
+
+class SalidaVenta(SalidaSimulacionVenta):
+    id_venta: int
+    estado: str
     repetida: bool
 
 

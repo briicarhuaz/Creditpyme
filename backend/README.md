@@ -1,6 +1,19 @@
 # Backend (Hito 2)
 
-> **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16, SQLAlchemy y Alembic), la fase 2B-1 (**API, autenticación y autorización**), la fase 2B-2 (**gestión administrativa y catálogo**) y la fase 2B-3 (**ventas, cronogramas, pagos, mora, cuenta corriente y cortes**). La corrección de cortes históricos requiere el esquema **0005**. El frontend todavía está pendiente de integración.
+> **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16, SQLAlchemy y Alembic), la fase 2B-1 (**API, autenticación y autorización**), la fase 2B-2 (**gestión administrativa y catálogo**) y la fase 2B-3 (**ventas, cronogramas, pagos, mora, cuenta corriente y cortes**). La corrección de cortes históricos requiere el esquema **0005**. Las fases 3A y 3B del frontend están integradas en `/app/`; el bloque visual de pagos, mora y cortes sigue pendiente.
+
+## Aplicación web: fases 3A y 3B
+
+Abrir **http://127.0.0.1:8000/app/** con el backend en ejecución y utilizar una cuenta válida existente. La aplicación sirve exclusivamente `frontend/`, conservando el prototipo del Hito 1. Detalles en [`frontend/README.md`](../frontend/README.md).
+
+Contratos añadidos para esta integración:
+
+- `POST /auth/logout`: incrementa la versión de credenciales y revoca las sesiones vigentes del usuario, incluso si usa clave temporal; audita MODIFICACION sin guardar tokens ni contraseñas.
+- `POST /negocio/ventas/simulacion`: utiliza la misma preparación y el mismo motor que el registro, sin persistir una venta. El precio se toma del catálogo y el registro vuelve a validar bajo bloqueo.
+- `GET /cliente/ventas` y `GET /cliente/ventas/{id}`: ventas y cronogramas exclusivamente de las fichas propias autorizadas. Las respuestas de venta incluyen moneda y condición original.
+- `/app/`: archivos estáticos de la aplicación; no publica el repositorio ni secretos. CORS expone `Retry-After` para informar de la limitación de intentos.
+
+No se modificó el motor financiero ni se necesitaron migraciones nuevas: desarrollo permanece en 0005. Validación de 3A/3B: **709 pruebas aprobadas**, incluidas las 702 anteriores, contratos nuevos y un recorrido de navegador con los tres perfiles y commits reales en la base aislada. Desarrollo no recibe los registros de prueba.
 
 ## Cortes históricos
 

@@ -57,7 +57,9 @@ def presentar(sesion: Session, venta: Venta, repetida: bool = False) -> dict:
         CondicionCredito.id_cliente == venta.id_cliente, CondicionCredito.estado_condicion == "ACTIVA")).one_or_none()
     # Si no hay condición activa, la versión de la venta conserva el límite de referencia.
     limite = cond.limite_credito if cond else sesion.get(CondicionCredito, venta.id_condicion).limite_credito
-    return {**{campo: getattr(venta, campo) for campo in CAMPOS_SALIDA},
+    original = sesion.get(CondicionCredito, venta.id_condicion)
+    return {"moneda": original.moneda, "condicion_original": original,
+            **{campo: getattr(venta, campo) for campo in CAMPOS_SALIDA},
             "credito_utilizado": usado, "credito_disponible": limite - usado, "repetida": repetida}
 
 
@@ -103,27 +105,17 @@ def _rechazar(sesion: Session, request: Request, ctx: Contexto, datos: dict, mot
     raise ErrorApi(409, "VENTA_RECHAZADA", motivo)
 
 
-def crear(sesion: Session, request: Request, ctx: Contexto, datos: dict, clave: str,
-          reloj: Reloj) -> tuple[Venta, bool]:
-    canonico = {**datos, "items": [{**item, "cantidad": format(item["cantidad"], ".2f")}
-                                    for item in datos["items"]]}
-    huella = hashlib.sha256(json.dumps(canonico, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+def _preparar(sesion, request, ctx, datos, reloj, ficha, *, auditar):
+    """Mismas reglas para vista previa y registro; solo el registro audita rechazos."""
     id_negocio = ctx.negocio.id_negocio
-    anterior = _existente(sesion, id_negocio, clave, huella)
-    if anterior is not None:
-        return anterior, True
-    ficha = clientes.obtener_propio(sesion, request, ctx, datos["id_cliente"])
-    sesion.refresh(ficha, with_for_update=True)
-    # Otra petición con esta clave pudo confirmar mientras esperábamos el bloqueo.
-    anterior = _existente(sesion, id_negocio, clave, huella)
-    if anterior is not None:
-        return anterior, True
     cond = condiciones.vigente(sesion, ficha)
     usado = credito_utilizado(sesion, id_negocio, ficha.id_cliente)
     disponible = cond.limite_credito - usado if cond else None
 
     def rechazar(motivo, monto=None, exceso=None):
-        _rechazar(sesion, request, ctx, datos, motivo, disponible, monto, exceso)
+        if auditar:
+            _rechazar(sesion, request, ctx, datos, motivo, disponible, monto, exceso)
+        raise ErrorApi(409, "VENTA_RECHAZADA", motivo)
 
     if ficha.estado_cliente == "INACTIVO":
         rechazar("CLIENTE_INACTIVO")
@@ -157,6 +149,26 @@ def crear(sesion: Session, request: Request, ctx: Contexto, datos: dict, clave: 
         rechazar(r.motivo, monto, r.exceso)
     if r.cronograma is not None and any(f.cuota <= 0 for f in r.cronograma.filas):
         rechazar("CRONOGRAMA_INVIABLE", monto)
+    return cond, productos, items, monto, instante, zona, r
+
+
+def crear(sesion: Session, request: Request, ctx: Contexto, datos: dict, clave: str,
+          reloj: Reloj) -> tuple[Venta, bool]:
+    canonico = {**datos, "items": [{**item, "cantidad": format(item["cantidad"], ".2f")}
+                                    for item in datos["items"]]}
+    huella = hashlib.sha256(json.dumps(canonico, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    id_negocio = ctx.negocio.id_negocio
+    anterior = _existente(sesion, id_negocio, clave, huella)
+    if anterior is not None:
+        return anterior, True
+    ficha = clientes.obtener_propio(sesion, request, ctx, datos["id_cliente"])
+    sesion.refresh(ficha, with_for_update=True)
+    # Otra petición con esta clave pudo confirmar mientras esperábamos el bloqueo.
+    anterior = _existente(sesion, id_negocio, clave, huella)
+    if anterior is not None:
+        return anterior, True
+    cond, productos, items, monto, instante, zona, r = _preparar(
+        sesion, request, ctx, datos, reloj, ficha, auditar=True)
     tasa = r.cronograma.tasa_mensual if r.cronograma is not None else r.pago_unico.tasa_periodo
     tasa_aplicada = tasa_aplicada_porcentual(tasa)
     dias = r.gracia.dias_gracia if r.cronograma is not None else r.pago_unico.dias_financiamiento
@@ -214,3 +226,35 @@ def crear(sesion: Session, request: Request, ctx: Contexto, datos: dict, clave: 
                "tasa_aplicada": tasa_aplicada, "fecha_pago_ciclo": r.ciclo.fecha_pago})
     sesion.flush()
     return venta, False
+
+
+def simular(sesion: Session, request: Request, ctx: Contexto, datos: dict, reloj: Reloj) -> dict:
+    """Vista previa sin ventas, obligaciones, movimientos ni auditoría de operación.
+
+    No reserva precios ni crédito: el registro vuelve a validar bajo el mismo
+    bloqueo del cliente. Se usa exclusivamente el precio vigente del catálogo.
+    """
+    ficha = clientes.obtener_propio(sesion, request, ctx, datos["id_cliente"])
+    sesion.refresh(ficha, with_for_update=True)
+    cond, productos, items, monto, instante, zona, r = _preparar(
+        sesion, request, ctx, datos, reloj, ficha, auditar=False)
+    if r.cronograma is not None:
+        filas = [dict(numero_cuota=f.numero, fecha_vencimiento=f.fecha_vencimiento,
+                      saldo_inicial=f.saldo_inicial, interes_compensatorio=f.interes,
+                      amortizacion=f.amortizacion, monto_total=f.cuota,
+                      saldo_pendiente=f.saldo_final, estado="PENDIENTE") for f in r.cronograma.filas]
+    else:
+        filas = [dict(numero_cuota=1, fecha_vencimiento=r.ciclo.fecha_pago, saldo_inicial=monto,
+                      interes_compensatorio=r.pago_unico.interes_compensatorio, amortizacion=monto,
+                      monto_total=r.pago_unico.monto_vencimiento, saldo_pendiente=CERO, estado="PENDIENTE")]
+    tasa = r.cronograma.tasa_mensual if r.cronograma else r.pago_unico.tasa_periodo
+    return dict(id_cliente=ficha.id_cliente, modalidad_financiamiento=r.modalidad.value,
+                num_cuotas=len(filas), monto_venta=monto, monto_financiado=r.capital_credito,
+                tasa_aplicada=tasa_aplicada_porcentual(tasa),
+                dias_gracia=r.gracia.dias_gracia if r.gracia else r.pago_unico.dias_financiamiento,
+                fecha_hora_venta=instante, fecha_corte_ciclo=a_instante(r.ciclo.fecha_hora_corte, zona),
+                fecha_pago_ciclo=r.ciclo.fecha_pago, credito_utilizado=credito_utilizado(sesion, ctx.negocio.id_negocio, ficha.id_cliente),
+                credito_disponible=r.credito_disponible, moneda=cond.moneda, condicion_original=cond,
+                detalles=[dict(id_producto=p.id_producto, cantidad=i.cantidad,
+                               precio_unitario=p.precio_credito, subtotal=i.subtotal) for p,i in zip(productos,items)],
+                obligaciones=filas)

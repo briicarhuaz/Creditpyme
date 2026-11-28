@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registrar pago · CreditPyme</title>
+  <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/modulos.css">
+  <style>
+    .imput { list-style: none; margin: 0; padding: 0; counter-reset: imp; }
+    .imput li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-100); font-size: 13.5px; }
+    .imput li:last-child { border-bottom: 0; }
+    .imput li::before { counter-increment: imp; content: counter(imp); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-strong); font-weight: 700; font-size: 12px; flex-shrink: 0; }
+    .imput li.is-zero { color: var(--text-3); }
+    .imput li.is-zero::before { background: var(--gray-100); color: var(--text-3); }
+    .imput .num { margin-left: auto; font-weight: 650; }
+    .imput-total { display: flex; justify-content: space-between; padding: 12px 0 0; margin-top: 4px; border-top: 2px solid var(--line); font-weight: 700; }
+  </style>
+<link rel="stylesheet" href="../css/panel.css">
+<link rel="stylesheet" href="../css/login.css">
+<link rel="stylesheet" href="../css/integracion.css">
+</head>
+<body data-role="negocio" data-page="pagos" data-base="../">
+<main class="page" id="app" aria-busy="true"><p role="status">Conectando con CreditPyme…</p></main>
+<script src="../js/config.js"></script>
+<script src="../js/marca.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/ayudas.js"></script>
+<script type="module" src="../js/app.js"></script>
+</body>
+</html>

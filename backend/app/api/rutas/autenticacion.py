@@ -11,7 +11,7 @@ Auditoría (Tabla 29 y extensión de la Fase 2A):
   motivo, nunca la contraseña.
 """
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -148,3 +148,11 @@ def yo(contexto: Contexto = Depends(contexto_actual), sesion: Session = SESION):
         cuentas=[CuentaCliente(id_cliente=c.id_cliente, id_negocio=c.id_negocio, negocio=nombres[c.id_negocio],
                                nombres=c.nombres) for c in contexto.cuentas_cliente],
     )
+
+
+@router.post("/logout", status_code=204, summary="Cerrar y revocar las sesiones vigentes del usuario")
+def logout(request: Request, contexto: Contexto = Depends(contexto_actual), sesion: Session = SESION):
+    cuentas.revocar_tokens(sesion, contexto.usuario)
+    _auditar(sesion, "MODIFICACION", request, contexto.usuario.id_usuario, contexto.id_negocio,
+             {"operacion": "LOGOUT", "sesiones_revocadas": True})
+    return Response(status_code=204)

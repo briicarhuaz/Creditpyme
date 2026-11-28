@@ -11,6 +11,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
 from app.api.errores import registrar_manejadores
 from app.api.rutas import autenticacion, cliente, medios, negocio, plataforma, salud
@@ -58,6 +60,7 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
             allow_credentials=False,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+            expose_headers=["Retry-After"],
         )
 
     @app.middleware("http")
@@ -74,4 +77,7 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
     app.include_router(negocio.router)
     app.include_router(cliente.router)
     app.include_router(medios.router)
+    frontend = Path(__file__).resolve().parents[2] / "frontend"
+    if (frontend / "index.html").is_file():
+        app.mount("/app", StaticFiles(directory=frontend, html=True), name="frontend")
     return app

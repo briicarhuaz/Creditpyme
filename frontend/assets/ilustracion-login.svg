@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 600" role="img" aria-label="Una bodega conectada a su línea de crédito, su calendario de pagos y su crecimiento">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3a31"/><stop offset="1" stop-color="#0f211c"/></linearGradient>
+    <linearGradient id="wallSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0c1b17"/><stop offset="1" stop-color="#132a23"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7b7" stop-opacity=".22"/><stop offset=".55" stop-color="#10b981" stop-opacity=".06"/><stop offset="1" stop-color="#10b981" stop-opacity=".14"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#223f36" stop-opacity=".92"/><stop offset="1" stop-color="#11241e" stop-opacity=".92"/></linearGradient>
+    <linearGradient id="em" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#059669"/></linearGradient>
+    <linearGradient id="emV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#047857"/></linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf8f1"/><stop offset="1" stop-color="#d9d3c4"/></linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#10b981"/></linearGradient>
+    <radialGradient id="floor" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#10b981" stop-opacity=".28"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#34d399" stop-opacity=".22"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#000" flood-opacity=".45"/></filter>
+    <clipPath id="win"><rect x="186" y="318" width="150" height="112" rx="8"/></clipPath>
+    <style>
+      .flow { stroke-dasharray: 2 10; animation: flow 1.8s linear infinite; }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+      .float1 { animation: float 7s ease-in-out infinite; }
+      .float2 { animation: float 8s ease-in-out -2s infinite; }
+      .float3 { animation: float 9s ease-in-out -4s infinite; }
+      @keyframes flow { to { stroke-dashoffset: -24; } }
+      @keyframes pulse { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.25); } }
+      @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+      @media (prefers-reduced-motion: reduce) { .flow, .pulse, .float1, .float2, .float3 { animation: none; } }
+      text { font-family: Manrope, Inter, "Segoe UI", Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Halo y suelo -->
+  <circle cx="330" cy="300" r="280" fill="url(#halo)"/>
+  <ellipse cx="300" cy="548" rx="290" ry="40" fill="url(#floor)"/>
+  <g stroke="#34d399" stroke-opacity=".08">
+    <path d="M40 548H600M90 566H560M150 582H490"/>
+  </g>
+
+  <!-- Flujo: bodega → línea de crédito / calendario / crecimiento -->
+  <g fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" opacity=".75">
+    <path class="flow" d="M372 300C420 250 440 210 470 196"/>
+    <path class="flow" d="M380 430C430 440 452 430 478 410"/>
+    <path class="flow" d="M180 290C150 250 140 220 150 196"/>
+  </g>
+  <circle class="pulse" cx="470" cy="196" r="5" fill="#6ee7b7"/>
+  <circle class="pulse" cx="478" cy="410" r="5" fill="#6ee7b7"/>
+  <circle class="pulse" cx="150" cy="196" r="5" fill="#6ee7b7"/>
+
+  <!-- Bodega -->
+  <g filter="url(#soft)">
+    <path d="M372 262 404 278V538L372 544Z" fill="url(#wallSide)"/>
+    <rect x="156" y="262" width="216" height="282" rx="6" fill="url(#wall)"/>
+    <!-- Letrero -->
+    <rect x="176" y="228" width="176" height="40" rx="10" fill="#0b1915" stroke="#34d399" stroke-opacity=".35"/>
+    <path d="M196 248h8" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>
+    <text x="214" y="255" font-size="18" font-weight="800" fill="#f4f1ea" letter-spacing="2.5">BODEGA</text>
+    <!-- Toldo con franjas y borde festoneado -->
+    <g>
+      <path d="M146 276H382L392 302H136Z" fill="#0b1915"/>
+      <path d="M146 276h29.5l-4 26h-35.5Z" fill="url(#emV)"/>
+      <path d="M175.5 276h29.5l-1.5 26h-32Z" fill="url(#cream)"/>
+      <path d="M205 276h29.5v26h-31Z" fill="url(#emV)"/>
+      <path d="M234.5 276H264l1.5 26h-31Z" fill="url(#cream)"/>
+      <path d="M264 276h29.5l4 26h-32Z" fill="url(#emV)"/>
+      <path d="M293.5 276H323l6.5 26h-32Z" fill="url(#cream)"/>
+      <path d="M323 276h29.5l9 26h-32Z" fill="url(#emV)"/>
+      <path d="M352.5 276H382l10 26h-30.5Z" fill="url(#cream)"/>
+      <path d="M136 302a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0a9.14 9.14 0 0 0 18.28 0Z" fill="#059669"/>
+      <path d="M136 302h256" stroke="#0b1915" stroke-opacity=".35"/>
+    </g>
+    <!-- Vitrina con estantes y productos -->
+    <rect x="186" y="318" width="150" height="112" rx="8" fill="#0a1713"/>
+    <g clip-path="url(#win)">
+      <path d="M186 356h150M186 394h150" stroke="#2b4b41" stroke-width="3"/>
+      <!-- estante 1: latas y botellas -->
+      <rect x="196" y="334" width="14" height="20" rx="3" fill="#f4f1ea"/><rect x="196" y="340" width="14" height="6" fill="#34d399"/>
+      <rect x="213" y="334" width="14" height="20" rx="3" fill="#f4f1ea"/><rect x="213" y="340" width="14" height="6" fill="#34d399"/>
+      <path d="M236 354v-14l4-6v-4h6v4l4 6v14Z" fill="#fbbf24" opacity=".9"/>
+      <path d="M256 354v-14l4-6v-4h6v4l4 6v14Z" fill="#fbbf24" opacity=".9"/>
+      <rect x="280" y="330" width="22" height="24" rx="4" fill="#6ee7b7"/><rect x="306" y="336" width="20" height="18" rx="4" fill="#d9d3c4"/>
+      <!-- estante 2: sacos -->
+      <path d="M198 392c-4-14 2-22 4-24h20c2 2 8 10 4 24Z" fill="#e8dfcb"/><path d="M204 378h16" stroke="#059669" stroke-width="3"/>
+      <path d="M232 392c-4-14 2-22 4-24h20c2 2 8 10 4 24Z" fill="#e8dfcb"/><path d="M238 378h16" stroke="#059669" stroke-width="3"/>
+      <path d="M266 392c-4-14 2-22 4-24h20c2 2 8 10 4 24Z" fill="#cdb89a"/><path d="M272 378h16" stroke="#b45309" stroke-width="3"/>
+      <rect x="300" y="372" width="28" height="20" rx="3" fill="#34d399" opacity=".8"/>
+      <!-- estante 3: cajas -->
+      <rect x="196" y="404" width="34" height="26" rx="3" fill="#2f5a4c"/><rect x="234" y="410" width="30" height="20" rx="3" fill="#3d6f5e"/><rect x="268" y="400" width="30" height="30" rx="3" fill="#2f5a4c"/><rect x="302" y="408" width="26" height="22" rx="3" fill="#3d6f5e"/>
+      <rect x="186" y="318" width="150" height="112" fill="url(#glass)"/>
+      <path d="M200 318 250 430M232 318 282 430" stroke="#fff" stroke-opacity=".06" stroke-width="14"/>
+    </g>
+    <rect x="186" y="318" width="150" height="112" rx="8" fill="none" stroke="#34d399" stroke-opacity=".3"/>
+    <!-- Puerta -->
+    <rect x="292" y="446" width="62" height="98" rx="6" fill="#0a1713" stroke="#34d399" stroke-opacity=".3"/>
+    <rect x="300" y="456" width="46" height="54" rx="4" fill="url(#glass)"/>
+    <circle cx="344" cy="520" r="3" fill="#6ee7b7"/>
+    <!-- Mostrador -->
+    <rect x="176" y="446" width="104" height="98" rx="6" fill="#132a23"/>
+    <rect x="170" y="440" width="116" height="12" rx="4" fill="#1f3c33"/>
+    <rect x="196" y="470" width="64" height="44" rx="6" fill="#0b1915" stroke="#34d399" stroke-opacity=".25"/>
+    <path d="M206 498l10-10 10 6 14-14" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Lámpara -->
+    <path d="M264 262v-8" stroke="#2b4b41" stroke-width="2"/>
+  </g>
+
+  <!-- Monedas junto a la puerta -->
+  <g>
+    <ellipse cx="420" cy="534" rx="26" ry="8" fill="#047857"/>
+    <rect x="394" y="512" width="52" height="22" fill="#059669"/>
+    <ellipse cx="420" cy="512" rx="26" ry="8" fill="url(#coin)"/>
+    <ellipse cx="420" cy="510" rx="15" ry="4.2" fill="none" stroke="#047857" stroke-width="2" opacity=".6"/>
+    <ellipse cx="462" cy="540" rx="20" ry="6" fill="#047857"/>
+    <rect x="442" y="528" width="40" height="12" fill="#059669"/>
+    <ellipse cx="462" cy="528" rx="20" ry="6" fill="url(#coin)"/>
+  </g>
+
+  <!-- Tarjeta: línea de crédito -->
+  <g class="float1">
+    <g filter="url(#soft)">
+      <rect x="430" y="96" width="232" height="150" rx="20" fill="url(#card)" stroke="#34d399" stroke-opacity=".28"/>
+    </g>
+    <text x="452" y="130" font-size="16" font-weight="600" fill="#b9c4bf">Crédito disponible</text>
+    <text x="452" y="166" font-size="30" font-weight="800" fill="#f4f1ea" letter-spacing="-1">S/ 3,600</text>
+    <rect x="452" y="184" width="188" height="10" rx="5" fill="#0b1915"/>
+    <rect x="452" y="184" width="104" height="10" rx="5" fill="url(#em)"/>
+    <text x="452" y="224" font-size="16" fill="#8a9792">Línea S/ 6,500</text>
+    <circle cx="628" cy="126" r="14" fill="#0b1915" stroke="#34d399" stroke-opacity=".5"/>
+    <path d="M621 126l5 5 9-10" fill="none" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Tarjeta: crecimiento -->
+  <g class="float2">
+    <g filter="url(#soft)">
+      <rect x="18" y="80" width="190" height="132" rx="20" fill="url(#card)" stroke="#34d399" stroke-opacity=".28"/>
+    </g>
+    <text x="38" y="112" font-size="16" font-weight="600" fill="#b9c4bf">Cobros del mes</text>
+    <rect x="40" y="164" width="18" height="28" rx="5" fill="#34d399" opacity=".35"/>
+    <rect x="66" y="152" width="18" height="40" rx="5" fill="#34d399" opacity=".45"/>
+    <rect x="92" y="158" width="18" height="34" rx="5" fill="#34d399" opacity=".55"/>
+    <rect x="118" y="140" width="18" height="52" rx="5" fill="#34d399" opacity=".7"/>
+    <rect x="144" y="126" width="18" height="66" rx="5" fill="url(#emV)"/>
+    <path d="M40 152 75 138 101 144 127 124 170 110" fill="none" stroke="#f4f1ea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="170" cy="110" r="5" fill="#f4f1ea"/>
+  </g>
+
+  <!-- Tarjeta: calendario de corte y pago -->
+  <g class="float3">
+    <g filter="url(#soft)">
+      <rect x="478" y="320" width="160" height="150" rx="20" fill="url(#card)" stroke="#34d399" stroke-opacity=".28"/>
+    </g>
+    <path d="M478 340a20 20 0 0 1 20-20h120a20 20 0 0 1 20 20v14H478Z" fill="url(#em)"/>
+    <text x="498" y="345" font-size="16" font-weight="700" fill="#04241a">Próximo pago</text>
+    <text x="498" y="408" font-size="46" font-weight="800" fill="#f4f1ea" letter-spacing="-2">05</text>
+    <text x="566" y="390" font-size="16" font-weight="600" fill="#b9c4bf">nov</text>
+    <text x="566" y="410" font-size="16" fill="#8a9792">cuota 1/6</text>
+    <path d="M498 432h120" stroke="#34d399" stroke-opacity=".2"/>
+    <text x="498" y="456" font-size="16" fill="#8a9792">Corte el día 30</text>
+  </g>
+</svg>

@@ -19,7 +19,8 @@ La URL de conexión se toma de las variables de entorno (archivo `.env` de la ra
 | 0003 | `versions/20261127_0003_ventas.py` | Clave de idempotencia y huella de solicitud de las ventas |
 | 0004 | `versions/20261127_0004_estados_cuenta_inalterables.py` | Impide UPDATE, DELETE y TRUNCATE de estados y sus detalles |
 | 0005 | `versions/20261127_0005_calendarios_cortes.py` | Moneda del estado y unicidad por cliente, corte, fecha de pago y moneda para conservar calendarios originales de ventas |
+| 0006 | `versions/20261128_0006_medio_imagen.py` | Tabla `medio_imagen` (extensión): bytes de las imágenes del catálogo en producción sin disco persistente (`CREDITPYME_MEDIOS=bd`); nombre aleatorio validado y tamaño ≤ 2 MiB |
 
-0005 no actualiza fotografías previas: su moneda queda en NULL y los triggers siguen activos. La bajada a 0004 falla si existen estados de distintos calendarios para un mismo cliente e instante; nunca borra estados para acomodarlos al esquema anterior. Los modelos de la aplicación requieren 0005. La actualización de desarrollo se autoriza por separado; las pruebas de migración solo se ejecutan en `creditpyme_pruebas`.
+0005 no actualiza fotografías previas: su moneda queda en NULL y los triggers siguen activos. La bajada a 0004 falla si existen estados de distintos calendarios para un mismo cliente e instante; nunca borra estados para acomodarlos al esquema anterior. Los modelos de la aplicación requieren 0006 (0006 solo agrega una tabla; su bajada la elimina). La actualización de desarrollo se autoriza por separado; las pruebas de migración solo se ejecutan en `creditpyme_pruebas`.
 
 Las correcciones respecto del DDL del Hito 1 están explicadas en [`../README.md`](../README.md).

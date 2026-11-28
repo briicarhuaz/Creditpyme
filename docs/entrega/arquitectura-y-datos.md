@@ -26,7 +26,7 @@ Diagramas: [`../arquitectura/diag-arquitectura.png`](../arquitectura/diag-arquit
 
 | Comprobación | Resultado (28/11/2026) |
 |---|---|
-| `GET /salud` | `{"estado":"ok","base_datos":"ok","version_esquema":"0005"}` |
+| `GET /salud` | `{"estado":"ok","base_datos":"ok","version_esquema":"0006"}` |
 | Motor de base de datos | PostgreSQL 16.14, base `creditpyme`, esquema Alembic 0005 |
 | API publicada | 67 operaciones: salud 1, auth 4, plataforma 13, negocio 35, cliente 13, medios 1 (OpenAPI en `/docs` fuera de producción) |
 | Frontend | 44 recursos HTML/CSS/JS/SVG bajo `/app/` con HTTP 200; `.env` y código del backend no accesibles (404) |
@@ -55,7 +55,7 @@ Diagramas: [`../arquitectura/diag-arquitectura.png`](../arquitectura/diag-arquit
 
 | Script | Función |
 |---|---|
-| `database/scripts/respaldo.ps1` | `pg_dump -Fc` dentro del contenedor (credenciales no salen del contenedor), copia a `respaldos/` (fuera de Git), SHA-256, **verificación restaurando en una base temporal y comparando filas de las 14 tablas**, retención (14 días por defecto; solo borra `creditpyme_*.dump` antiguos). Salida JSON. |
+| `database/scripts/respaldo.ps1` | `pg_dump -Fc` dentro del contenedor (credenciales no salen del contenedor), copia a `respaldos/` (fuera de Git), SHA-256, **verificación restaurando en una base temporal y comparando filas de todas las tablas** (15 con `alembic_version` desde la migración 0006), retención (14 días por defecto; solo borra `creditpyme_*.dump` antiguos). Salida JSON. |
 | `database/scripts/restaurar.ps1` | Comprueba el SHA-256 y restaura **solo en una base nueva**; se niega a sobrescribir una base existente. |
 
 Evidencia: respaldo real de `creditpyme` del 28/11/2026, 80 KB, verificado (14 tablas iguales) en 1 s. Prueba automatizada `test_respaldos.py`.

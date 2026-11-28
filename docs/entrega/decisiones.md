@@ -50,7 +50,7 @@ Tarea «CreditPyme - respaldo diario» del Programador de tareas: diaria a las 1
 
 - **Estado.** Implementado y probado en `database/scripts/respaldo.ps1` y `restaurar.ps1`:
   - pg_dump en formato personalizado con SHA-256.
-  - Verificación por restauración, comparando filas en 14 tablas.
+  - Verificación por restauración, comparando filas en todas las tablas (14 hasta la migración 0005; 15 desde 0006).
   - Retención de 14 días.
   - Restauración solo en bases nuevas.
 - **Falta.** Programarlo. No se instaló ninguna tarea.

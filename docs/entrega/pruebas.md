@@ -98,11 +98,15 @@ Uvicorn + PostgreSQL + Microsoft Edge (Playwright). Datos ficticios con commits 
 
 ## 4. Respaldos
 
-`test_respaldos.py`: respaldo de `creditpyme_pruebas`, verificación por restauración (14 tablas con el mismo número de filas), retención que solo elimina respaldos antiguos con el patrón `creditpyme_*.dump`, restauración en una base nueva (esquema 0005), negativa a restaurar sobre una base existente (incluida `creditpyme`) y rechazo de un archivo alterado (SHA-256).
+`test_respaldos.py`: respaldo de `creditpyme_pruebas`, verificación por restauración (todas las tablas con el mismo número de filas: 15 desde la migración 0006), retención que solo elimina respaldos antiguos con el patrón `creditpyme_*.dump`, restauración en una base nueva (esquema en la última migración), negativa a restaurar sobre una base existente (incluida `creditpyme`) y rechazo de un archivo alterado (SHA-256).
 
 ## Resumen
 
-Batería completa del 28/11/2026: **725 pruebas aprobadas, 0 fallidas**, con la integración obligatoria. Las 2 advertencias son de la biblioteca Starlette (cliente de pruebas obsoleto), no del proyecto.
+Batería completa del 28/11/2026 (auditoría de integración, rama `hito2-auditoria-integracion`, en un equipo limpio con PostgreSQL 16 en Docker, Edge y Playwright 1.66): **737 pruebas aprobadas, 0 fallidas**, con la integración obligatoria. Incluye las nuevas pruebas de imágenes en PostgreSQL (migración 0006), configuración de producción sin disco efímero y redirección de `/` a `/app/`. Las advertencias son de bibliotecas (cliente de pruebas de Starlette y el aviso de Pillow que la propia prueba de imágenes gigantes provoca a propósito).
+
+Además se simuló el arranque de Render en local (`entorno=produccion`, base nueva, `alembic upgrade head` 0001→0006, cuenta inicial por variables) y se recorrió en Edge: raíz → `/app/`, `/salud` con esquema 0006, `/docs` y `/openapi.json` ocultos (404), cambio de clave temporal obligatorio y panel de plataforma, sin errores de JavaScript.
+
+La tabla siguiente corresponde al cierre anterior (725 pruebas):
 
 | Grupo | Pruebas |
 |---|---:|

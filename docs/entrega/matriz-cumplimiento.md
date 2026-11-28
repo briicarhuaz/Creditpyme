@@ -1,6 +1,6 @@
 # Matriz de cumplimiento del Hito 2
 
-Fuentes: *SI642 Enunciado del Trabajo Final 2026-20* (EN), informe del Hito 1 (H1: requisitos RF/RNF y diseño de interfaz) y rúbricas ABET/ICACIT del curso. Estado al 28/11/2026, rama `feature/fases-3c-3d`.
+Fuentes: *SI642 Enunciado del Trabajo Final 2026-20* (EN), informe del Hito 1 (H1: requisitos RF/RNF y diseño de interfaz) y rúbricas ABET/ICACIT del curso. Estado al 28/11/2026, rama `hito2-auditoria-integracion` (desde `despliegue-render`).
 
 Leyenda: **Cumple** (implementado y probado) · **Evidencia** (implementado; falta presentarlo en el informe/video) · **Pendiente** · **Decisión** (contradicción o ambigüedad que decide el equipo).
 
@@ -28,7 +28,7 @@ Leyenda: **Cumple** (implementado y probado) · **Evidencia** (implementado; fal
 | RNF | Requisito | Estado | Detalle |
 |---|---|---|---|
 | RNF-01 | Precisión financiera | Cumple | Casos del Hito 1 reproducidos al céntimo (`pruebas.md`) |
-| RNF-02 | Acceso con login, contraseñas con hash, **HTTPS**, permisos por perfil | Cumple / **Pendiente HTTPS** | Login, Argon2id, permisos y aislamiento probados. HTTPS depende del despliegue (sin autorizar) |
+| RNF-02 | Acceso con login, contraseñas con hash, **HTTPS**, permisos por perfil | Cumple / **HTTPS al desplegar** | Login, Argon2id, permisos y aislamiento probados. HTTPS lo da Render (`*.onrender.com`); despliegue preparado en `render.yaml`, falta que el equipo cree las cuentas (`alojamiento.md`) |
 | RNF-03 | Trazabilidad en AUDITORIA | Cumple | Ver fila 10 |
 | RNF-04 | Ayuda por campo, errores junto al dato, diseño adaptable | Cumple | Ver filas 12 y 13 |
 | RNF-05 | Consultas habituales < 2 s con la carga de un negocio pequeño | Cumple (medido) | `test_rendimiento.py` (60 clientes, 240 ventas): p95 ≤ 0,2 s en todas las consultas; ≤ 70 ms durante los cortes (ver `pruebas.md`) |
@@ -42,7 +42,7 @@ Leyenda: **Cumple** (implementado y probado) · **Evidencia** (implementado; fal
 | Recuperación de contraseña por correo con enlace temporal | H1 §6.2 (pantalla de acceso) | **Resuelto:** se mantiene la clave temporal asignada por el administrador; la copia corregida del informe describe ese mecanismo |
 | «Que el usuario se inscriba con un login y password» | EN Hito 2 | Las cuentas las crean los administradores (coherente con el H1). Ambigüedad de interpretación. |
 | Costo o rendimiento efectivo del instrumento | Rúbrica ABET | TCEA = TEA porque no hay comisiones ni gastos; la diferencia de 0.0008 puntos se debe al redondeo (`tcea.md`) |
-| Alojamiento y dirección web | EN entrega (PPT) | Sin despliegue público; alternativas evaluadas en `alojamiento.md` |
+| Alojamiento y dirección web | EN entrega (PPT) | Preparado para Render Free + Neon Free (imágenes en PostgreSQL, raíz `/` → `/app/`); pasos en `alojamiento.md`. Falta crear las cuentas del equipo |
 
 ## Rúbricas
 

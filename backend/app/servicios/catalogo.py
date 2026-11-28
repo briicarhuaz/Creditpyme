@@ -32,6 +32,7 @@ from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
 from app.db.modelos import Negocio, Producto
 
+from .almacen_medios import AlmacenLocal, ErrorAlmacen
 from .auditoria import al_confirmar, al_revertir, aplicar_cambios, denegar_con_auditoria, registrar
 
 CAMPOS = ("codigo", "tipo", "descripcion", "detalle", "proveedor", "marca", "unidad_medida",
@@ -162,15 +163,27 @@ def _archivo_de_url(directorio: Path, url: str | None) -> Path | None:
     return ruta_archivo(directorio, url[len(PREFIJO_URL):])
 
 
-def _borrar(ruta: Path | None):
+def _almacen(destino):
+    """Acepta el directorio de medios (comportamiento original) o un almacén (Cloudinary)."""
+    return AlmacenLocal(destino) if isinstance(destino, (str, Path)) else destino
+
+
+def _nombre_de_url(url: str | None) -> str | None:
+    if not url or not url.startswith(PREFIJO_URL):
+        return None
+    nombre = url[len(PREFIJO_URL):]
+    return nombre if PATRON_ARCHIVO.match(nombre) else None
+
+
+def _borrar(almacen, nombre: str | None):
     def tarea():
-        if ruta is not None:
-            ruta.unlink(missing_ok=True)
+        if nombre is not None:
+            almacen.borrar(nombre)
     return tarea
 
 
 def guardar_imagen(sesion: Session, request: Request, ctx: Contexto, producto: Producto, contenido: bytes,
-                   tipo_declarado: str | None, directorio: Path) -> Producto:
+                   tipo_declarado: str | None, directorio) -> Producto:
     if not contenido:
         raise ErrorApi(422, "IMAGEN_VACIA", "No se recibió ninguna imagen.")
     if len(contenido) > TAMANO_MAXIMO_IMAGEN:
@@ -183,25 +196,29 @@ def guardar_imagen(sesion: Session, request: Request, ctx: Contexto, producto: P
         raise ErrorApi(415, "FORMATO_NO_COINCIDE", f"El contenido es {tipo}, pero se declaró {declarado}.")
     contenido, tipo = normalizar_imagen(contenido)
     sesion.refresh(producto, with_for_update=True)  # serializa reemplazos simultáneos del mismo producto
-    destino = directorio / "productos" / f"{uuid.uuid4().hex}.{TIPOS_IMAGEN[tipo]}"
-    al_revertir(sesion, _borrar(destino))  # registrado ANTES de escribir: cubre también escrituras fallidas
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_bytes(contenido)
+    almacen = _almacen(directorio)
+    nombre = f"{uuid.uuid4().hex}.{TIPOS_IMAGEN[tipo]}"
+    al_revertir(sesion, _borrar(almacen, nombre))  # registrado ANTES de escribir: cubre también escrituras fallidas
+    try:
+        almacen.escribir(nombre, contenido)
+    except ErrorAlmacen as exc:
+        raise ErrorApi(503, "ALMACEN_NO_DISPONIBLE",
+                       "No se pudo guardar la imagen en este momento. Intenta de nuevo.") from exc
     anterior_url = producto.imagen_url
-    producto.imagen_url = PREFIJO_URL + destino.name
-    al_confirmar(sesion, _borrar(_archivo_de_url(directorio, anterior_url)))
+    producto.imagen_url = PREFIJO_URL + nombre
+    al_confirmar(sesion, _borrar(almacen, _nombre_de_url(anterior_url)))
     registrar(sesion, request, ctx.usuario.id_usuario, "MODIFICACION", "producto", producto.id_producto,
               ctx.negocio.id_negocio, {"imagen_url": {"antes": anterior_url, "despues": producto.imagen_url},
                                        "tipo": tipo, "bytes": len(contenido)})
     return producto
 
 
-def quitar_imagen(sesion: Session, request: Request, ctx: Contexto, producto: Producto, directorio: Path) -> Producto:
+def quitar_imagen(sesion: Session, request: Request, ctx: Contexto, producto: Producto, directorio) -> Producto:
     sesion.refresh(producto, with_for_update=True)
     if not producto.imagen_url:
         raise ErrorApi(409, "SIN_IMAGEN", "El producto no tiene imagen.")
     anterior_url, producto.imagen_url = producto.imagen_url, None
-    al_confirmar(sesion, _borrar(_archivo_de_url(directorio, anterior_url)))
+    al_confirmar(sesion, _borrar(_almacen(directorio), _nombre_de_url(anterior_url)))
     registrar(sesion, request, ctx.usuario.id_usuario, "MODIFICACION", "producto", producto.id_producto,
               ctx.negocio.id_negocio, {"imagen_url": {"antes": anterior_url, "despues": None}})
     return producto

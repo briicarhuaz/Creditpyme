@@ -46,13 +46,21 @@ def url_base_datos(pruebas: bool = False) -> str:
     _cargar_env()
     directa = os.environ.get("TEST_DATABASE_URL" if pruebas else "DATABASE_URL")
     if directa:
-        return directa
+        return normalizar_url(directa)
     usuario = quote(_requerida("POSTGRES_USER"), safe="")
     clave = quote(_requerida("POSTGRES_PASSWORD"), safe="")
     host = os.environ.get("POSTGRES_HOST", "127.0.0.1")
     puerto = os.environ.get("POSTGRES_PORT", "5433")
     base = os.environ.get("POSTGRES_TEST_DB", "creditpyme_pruebas") if pruebas else _requerida("POSTGRES_DB")
     return f"postgresql+psycopg://{usuario}:{clave}@{host}:{puerto}/{base}"
+
+
+def normalizar_url(url: str) -> str:
+    """Los proveedores (Neon, Render) entregan ``postgres://`` o ``postgresql://``: se usa psycopg 3."""
+    for prefijo in ("postgres://", "postgresql://"):
+        if url.startswith(prefijo):
+            return "postgresql+psycopg://" + url[len(prefijo):]
+    return url
 
 
 ENTORNOS = ("desarrollo", "pruebas", "produccion")
@@ -112,6 +120,12 @@ class Configuracion:
     dir_medios: Path = field(default_factory=lambda: RAIZ_REPOSITORIO / "backend" / "medios")
     # Generación periódica de cortes: 0 la desactiva; si no, entre 60 s y 1 día.
     cortes_intervalo_segundos: int = 0
+    # Imágenes persistentes fuera del disco del servidor (obligatorio en producción).
+    cloudinary_url: str | None = field(default=None, repr=False)
+    # Primera cuenta de plataforma: se crea al iniciar SOLO si no existe ninguna, con
+    # cambio de contraseña obligatorio. Después conviene retirar ambas variables.
+    admin_email: str | None = None
+    admin_clave_inicial: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.entorno not in ENTORNOS:
@@ -121,6 +135,16 @@ class Configuracion:
             validar_origen_cors(origen)
         if self.cortes_intervalo_segundos != 0 and not 60 <= self.cortes_intervalo_segundos <= 86400:
             raise RuntimeError("CREDITPYME_CORTES_INTERVALO_SEGUNDOS debe ser 0 (desactivado) o estar entre 60 y 86400")
+        if self.entorno == "produccion" and not self.cloudinary_url:
+            raise RuntimeError("En producción defina CLOUDINARY_URL: el disco del servidor no es persistente")
+        if self.cloudinary_url:
+            from app.servicios.almacen_medios import AlmacenCloudinary
+            try:
+                AlmacenCloudinary(self.cloudinary_url)
+            except ValueError as exc:
+                raise RuntimeError(str(exc)) from None
+        if bool(self.admin_email) != bool(self.admin_clave_inicial):
+            raise RuntimeError("Defina juntas CREDITPYME_ADMIN_EMAIL y CREDITPYME_ADMIN_CLAVE_INICIAL")
         if not 1 <= self.jwt_minutos <= 24 * 60:
             raise RuntimeError("CREDITPYME_JWT_MINUTOS debe estar entre 1 y 1440")
 
@@ -141,4 +165,7 @@ class Configuracion:
             cors_origenes=origenes,
             dir_medios=Path(os.environ.get("CREDITPYME_DIR_MEDIOS") or RAIZ_REPOSITORIO / "backend" / "medios"),
             cortes_intervalo_segundos=int(os.environ.get("CREDITPYME_CORTES_INTERVALO_SEGUNDOS", "0")),
+            cloudinary_url=os.environ.get("CLOUDINARY_URL") or None,
+            admin_email=os.environ.get("CREDITPYME_ADMIN_EMAIL") or None,
+            admin_clave_inicial=os.environ.get("CREDITPYME_ADMIN_CLAVE_INICIAL") or None,
         )

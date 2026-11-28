@@ -12,23 +12,28 @@ de un negocio ACTIVO: al dar de baja el negocio dejan de servirse. La caché es
 corta (5 minutos) para que la retirada surta efecto pronto.
 """
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Request, Response
 from sqlalchemy.orm import Session
 
-from app.api.dependencias import SESION, obtener_config
-from app.api.errores import no_encontrado
-from app.config import Configuracion
-from app.servicios.catalogo import imagen_publicable, ruta_archivo
+from app.api.dependencias import SESION
+from app.api.errores import ErrorApi, no_encontrado
+from app.servicios.almacen_medios import ErrorAlmacen
+from app.servicios.catalogo import PATRON_ARCHIVO, imagen_publicable
 
 router = APIRouter(tags=["medios"])
 TIPOS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 
 
-@router.get("/medios/productos/{archivo}", summary="Imagen de un producto", response_class=FileResponse)
-def imagen_producto(archivo: str, config: Configuracion = Depends(obtener_config), sesion: Session = SESION):
-    ruta = ruta_archivo(config.dir_medios, archivo)
-    if ruta is None or not ruta.is_file() or not imagen_publicable(sesion, archivo):
+@router.get("/medios/productos/{archivo}", summary="Imagen de un producto", response_class=Response)
+def imagen_producto(archivo: str, request: Request, sesion: Session = SESION):
+    # Primero el nombre y la regla A4 (sin tocar el almacenamiento para nombres inválidos o retirados).
+    if not PATRON_ARCHIVO.match(archivo) or not imagen_publicable(sesion, archivo):
         raise no_encontrado("archivo")
-    return FileResponse(ruta, media_type=TIPOS[ruta.suffix[1:]],
-                        headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
+    try:
+        contenido = request.app.state.almacen.leer(archivo)
+    except ErrorAlmacen as exc:
+        raise ErrorApi(503, "ALMACEN_NO_DISPONIBLE", "La imagen no está disponible en este momento.") from exc
+    if contenido is None:
+        raise no_encontrado("archivo")
+    return Response(contenido, media_type=TIPOS[archivo.rsplit(".", 1)[1]],
+                    headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})

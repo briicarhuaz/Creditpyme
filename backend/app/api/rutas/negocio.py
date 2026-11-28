@@ -341,11 +341,11 @@ def subir_imagen(id_producto: IdRegistro, request: Request, ctx: Contexto = Depe
     # El cuerpo se lee DESPUÉS de autenticar y autorizar (orden de las dependencias).
     producto = catalogo.obtener_propio(sesion, request, ctx, id_producto)
     return catalogo.guardar_imagen(sesion, request, ctx, producto, contenido, request.headers.get("content-type"),
-                                   config.dir_medios)
+                                   request.app.state.almacen)
 
 
 @router.delete("/productos/{id_producto}/imagen", response_model=SalidaProducto, summary="Quitar la imagen")
 def quitar_imagen(id_producto: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
                   sesion: Session = SESION, config: Configuracion = Depends(obtener_config)):
     producto = catalogo.obtener_propio(sesion, request, ctx, id_producto)
-    return catalogo.quitar_imagen(sesion, request, ctx, producto, config.dir_medios)
+    return catalogo.quitar_imagen(sesion, request, ctx, producto, request.app.state.almacen)

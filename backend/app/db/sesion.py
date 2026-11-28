@@ -13,7 +13,7 @@ from app.config import url_base_datos
 def crear_motor(url: str | None = None, pruebas: bool = False, **opciones) -> Engine:
     return create_engine(
         url or url_base_datos(pruebas=pruebas),
-        connect_args={"options": "-c timezone=UTC", "connect_timeout": 5},
+        connect_args={"options": "-c timezone=UTC", "connect_timeout": 10},  # Neon puede tardar al reanudar
         pool_pre_ping=True,
         **opciones,
     )

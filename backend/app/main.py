@@ -20,6 +20,8 @@ from app.api.rutas import autenticacion, cliente, medios, negocio, plataforma, s
 from app.config import Configuracion
 from app.db.sesion import crear_fabrica_sesiones, crear_motor
 from app.seguridad.limitador import LimitadorIntentos
+from app.servicios.almacen_medios import crear_almacen
+from app.servicios.arranque import crear_admin_inicial
 from app.servicios.cortes_programados import programar_cortes
 from app.servicios.reloj import Reloj, RelojSistema
 
@@ -32,6 +34,9 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
 
     @asynccontextmanager
     async def ciclo_de_vida(aplicacion: FastAPI):
+        if config.admin_email:
+            await asyncio.to_thread(crear_admin_inicial, aplicacion.state.fabrica_sesiones,
+                                    config.admin_email, config.admin_clave_inicial)
         tarea = None
         if config.cortes_intervalo_segundos:
             tarea = asyncio.create_task(programar_cortes(aplicacion, config.cortes_intervalo_segundos))
@@ -58,6 +63,7 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
     app.state.reloj = reloj or RelojSistema()
     app.state.motor = motor
     app.state.fabrica_sesiones = crear_fabrica_sesiones(motor)
+    app.state.almacen = crear_almacen(config.dir_medios, config.cloudinary_url)
     app.state.limitador = LimitadorIntentos(
         max_fallos=config.login_max_fallos, max_fallos_ip=config.login_max_fallos_ip,
         ventana_segundos=config.login_ventana_segundos,

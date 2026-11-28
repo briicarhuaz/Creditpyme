@@ -1,0 +1,40 @@
+# Despliegue de CreditPyme en Render (plan FREE, sin costo).
+# Un solo servicio web: API FastAPI + frontend en /app/. Base de datos en Neon (Free)
+# e imágenes del catálogo en Cloudinary (Free). Los secretos NO están en este archivo:
+# Render genera el secreto JWT y los demás valores se ingresan en el panel de Render
+# (sync: false) al crear el Blueprint.
+services:
+  - type: web
+    name: creditpyme
+    runtime: python
+    plan: free
+    region: virginia
+    branch: despliegue-render
+    buildCommand: pip install -r backend/requirements.txt
+    # Migraciones Alembic al iniciar (el plan Free no tiene «pre-deploy»); un solo proceso
+    # uvicorn para que la tarea de cortes no se duplique. --proxy-headers: IP real del cliente
+    # detrás del proxy HTTPS de Render (límite de intentos de inicio de sesión y auditoría).
+    startCommand: cd backend && python -m alembic upgrade head && exec python -m uvicorn app.main:crear_app --factory --host 0.0.0.0 --port $PORT --proxy-headers --no-access-log
+    healthCheckPath: /salud
+    autoDeployTrigger: "off"   # repositorio público vía «Deploy to Render»: despliegues manuales
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: FORWARDED_ALLOW_IPS   # confiar en el proxy de Render para X-Forwarded-For / -Proto
+        value: "*"
+      - key: CREDITPYME_ENTORNO
+        value: produccion
+      - key: CREDITPYME_JWT_SECRETO
+        generateValue: true
+      - key: CREDITPYME_JWT_MINUTOS
+        value: "30"
+      - key: CREDITPYME_CORTES_INTERVALO_SEGUNDOS
+        value: "900"
+      - key: DATABASE_URL          # cadena de conexión de Neon (con sslmode=require)
+        sync: false
+      - key: CLOUDINARY_URL        # cloudinary://<api_key>:<api_secret>@<cloud_name>
+        sync: false
+      - key: CREDITPYME_ADMIN_EMAIL           # primera cuenta de plataforma (retirar después)
+        sync: false
+      - key: CREDITPYME_ADMIN_CLAVE_INICIAL   # clave temporal: se exige cambiarla al ingresar
+        sync: false

@@ -13,6 +13,7 @@
 !/tests/
 !/docker-compose.yml
 !/.env.example
+!/render.yaml
 
 # Credenciales y variables de entorno
 .env

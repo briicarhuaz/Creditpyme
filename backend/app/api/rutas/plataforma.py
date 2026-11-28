@@ -8,12 +8,13 @@ No existe autorregistro público: estas rutas solo las usa un administrador ya a
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.contexto import Contexto
 from app.api.dependencias import SESION, solo_plataforma
 from app.api.esquemas import (
+    SalidaResumenPlataforma,
     EntradaCambioAdministrador,
     EntradaClave,
     EntradaNegocio,
@@ -22,7 +23,7 @@ from app.api.esquemas import (
     NegocioDetalle,
     SalidaUsuario,
 )
-from app.db.modelos import Usuario
+from app.db.modelos import Cliente, Negocio, Usuario
 from app.servicios import cuentas, negocios
 
 router = APIRouter(prefix="/plataforma", tags=["administrador de plataforma"])
@@ -86,6 +87,18 @@ def cambiar_administrador(id_negocio: IdRegistro, datos: EntradaCambioAdministra
 
 # ---------------- Usuarios ----------------
 
+@router.get("/resumen", response_model=SalidaResumenPlataforma, summary="Clientes registrados por negocio")
+def resumen(_: Contexto = Depends(solo_plataforma), sesion: Session = SESION):
+    filas = sesion.execute(
+        select(Negocio.id_negocio, Negocio.nombre_comercial, Negocio.rubro, Negocio.estado,
+               func.count(Cliente.id_cliente), func.count(Cliente.id_cliente).filter(Cliente.estado_cliente == "ACTIVO"))
+        .outerjoin(Cliente, Cliente.id_negocio == Negocio.id_negocio)
+        .group_by(Negocio.id_negocio).order_by(func.count(Cliente.id_cliente).desc(), Negocio.id_negocio)).all()
+    detalle = [{"id_negocio": i, "nombre_comercial": n, "rubro": r, "estado": e, "clientes": c, "clientes_activos": a}
+               for i, n, r, e, c, a in filas]
+    return {"clientes_total": sum(d["clientes"] for d in detalle), "clientes_por_negocio": detalle}
+
+
 @router.get("/usuarios", response_model=list[SalidaUsuario], summary="Cuentas de usuario")
 def listar_usuarios(rol: Literal["PLATAFORMA", "NEGOCIO", "CLIENTE"] | None = None, estado: Estado | None = None,
                     _: Contexto = Depends(solo_plataforma), sesion: Session = SESION):
@@ -94,7 +107,21 @@ def listar_usuarios(rol: Literal["PLATAFORMA", "NEGOCIO", "CLIENTE"] | None = No
         consulta = consulta.where(Usuario.rol == rol)
     if estado:
         consulta = consulta.where(Usuario.estado == estado)
-    return list(sesion.scalars(consulta))
+    usuarios = list(sesion.scalars(consulta))
+    # AUD-12: contexto de negocio de cada cuenta, en dos consultas (administración y fichas de cliente).
+    asociados: dict[int, list[dict]] = {}
+    administra = sesion.execute(select(Negocio.id_usuario_admin, Negocio.id_negocio, Negocio.nombre_comercial,
+                                       Negocio.estado).order_by(Negocio.id_negocio)).all()
+    compra_en = sesion.execute(select(Cliente.id_usuario, Negocio.id_negocio, Negocio.nombre_comercial, Negocio.estado)
+                               .join(Negocio, Negocio.id_negocio == Cliente.id_negocio)
+                               .where(Cliente.id_usuario.is_not(None)).order_by(Negocio.id_negocio)).all()
+    for relacion, filas in (("ADMINISTRADOR", administra), ("CLIENTE", compra_en)):
+        for id_usuario, id_negocio, nombre, est in filas:
+            asociados.setdefault(id_usuario, []).append(
+                {"id_negocio": id_negocio, "nombre_comercial": nombre, "estado": est, "relacion": relacion})
+    return [{**{c: getattr(u, c) for c in ("id_usuario", "email", "rol", "estado", "fecha_registro",
+                                            "debe_cambiar_clave")}, "negocios": asociados.get(u.id_usuario, [])}
+            for u in usuarios]
 
 
 @router.post("/usuarios", response_model=SalidaUsuario, status_code=status.HTTP_201_CREATED,

@@ -4,7 +4,7 @@ Aplicación multipágina HTML/CSS/JavaScript conectada a FastAPI y PostgreSQL. R
 
 ## Abrir la aplicación
 
-Con PostgreSQL 0005 y el entorno del backend configurados, ejecutar desde `backend/`:
+Con PostgreSQL en la migración vigente (0006) y el entorno del backend configurados, ejecutar desde `backend/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m uvicorn app.main:crear_app --factory --host 127.0.0.1 --port 8000

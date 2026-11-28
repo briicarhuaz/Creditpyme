@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
+from app.db.base import MONTO_MAXIMO
 from app.db.modelos import Cliente, CondicionCredito, MovimientoCuenta, Negocio, ObligacionPago, Pago
 from app.finanzas.errores import PagoRechazado
 from app.finanzas.pagos import Liquidacion, Obligacion, imputar_pago, liquidar_obligacion
@@ -183,6 +184,10 @@ def crear(sesion: Session, request: Request, ctx: Contexto, id_obligacion: int, 
     saldo = sesion.scalar(select(MovimientoCuenta.saldo_resultante).where(
         MovimientoCuenta.id_negocio == ficha.id_negocio, MovimientoCuenta.id_cliente == ficha.id_cliente,
     ).order_by(MovimientoCuenta.id_movimiento.desc()).limit(1)) or CERO
+    if saldo + liquidacion.interes_moratorio > MONTO_MAXIMO:
+        # AUD-05: el saldo con la mora no cabe en NUMERIC(12,2); se informa en lugar de un error interno.
+        raise ErrorApi(409, "MONTO_FUERA_DE_RANGO",
+                       "El saldo de la cuenta con la mora supera el máximo que el sistema puede registrar.")
     if liquidacion.interes_moratorio > CERO:
         saldo += liquidacion.interes_moratorio
         sesion.add(MovimientoCuenta(

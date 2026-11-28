@@ -83,6 +83,20 @@ def resumen_negocio(sesion: Session, ctx: Contexto, reloj: Reloj) -> dict:
         .where(no_pagada, proxima)
         .order_by(ObligacionPago.fecha_vencimiento, ObligacionPago.id_obligacion).limit(5)).all()
 
+    # AUD-11 (P02): cuotas pendientes agrupadas por mes de vencimiento y por cliente (datos reales).
+    mes = func.to_char(ObligacionPago.fecha_vencimiento, "YYYY-MM")
+    por_mes = sesion.execute(base.add_columns(mes, func.sum(ObligacionPago.monto_total), func.count())
+                             .group_by(moneda, mes).order_by(mes)).all()
+    por_cliente = sesion.execute(
+        select(moneda, ObligacionPago.id_cliente, Cliente.nombres, func.sum(ObligacionPago.monto_total), func.count(),
+               func.min(ObligacionPago.fecha_vencimiento))
+        .select_from(ObligacionPago)
+        .join(Venta, Venta.id_venta == ObligacionPago.id_venta)
+        .join(CondicionCredito, CondicionCredito.id_condicion == Venta.id_condicion)
+        .join(Cliente, Cliente.id_cliente == ObligacionPago.id_cliente)
+        .where(no_pagada).group_by(moneda, ObligacionPago.id_cliente, Cliente.nombres)
+        .order_by(func.sum(ObligacionPago.monto_total).desc())).all()
+
     ventas = dict(sesion.execute(select(Venta.estado, func.count()).where(Venta.id_negocio == id_negocio)
                                  .group_by(Venta.estado)).all())
     return {
@@ -93,4 +107,7 @@ def resumen_negocio(sesion: Session, ctx: Contexto, reloj: Reloj) -> dict:
         "cobros_proximos": [dict(id_obligacion=o, id_cliente=c, cliente=n, id_venta=v, numero_cuota=k,
                                  total_cuotas=t, fecha_vencimiento=f, monto_total=m, moneda=mon)
                             for o, c, n, v, k, t, f, m, mon in proximos],
+        "vencimientos_por_mes": [{"moneda": mon, "mes": m, "monto": monto, "cuotas": n} for mon, m, monto, n in por_mes],
+        "vencimientos_por_cliente": [{"moneda": mon, "id_cliente": c, "cliente": n, "monto": monto, "cuotas": k,
+                                      "proximo_vencimiento": f} for mon, c, n, monto, k, f in por_cliente],
     }

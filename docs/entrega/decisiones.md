@@ -53,8 +53,7 @@ Tarea «CreditPyme - respaldo diario» del Programador de tareas: diaria a las 1
   - Verificación por restauración, comparando filas en todas las tablas (14 hasta la migración 0005; 15 desde 0006).
   - Retención de 14 días.
   - Restauración solo en bases nuevas.
-- **Falta.** Programarlo. No se instaló ninguna tarea.
-- **Propuesta (requiere autorización).** Tarea diaria del Programador de tareas de Windows a las 02:00:
+- **Programación (vigente).** La tarea «CreditPyme - respaldo diario» está instalada en el equipo de desarrollo (comprobado el 28/11/2026: estado *Ready*, última ejecución con resultado 0, próxima a las 12:30). La orden equivalente, para instalarla en otro equipo, es:
 
   ```powershell
   schtasks /Create /SC DAILY /ST 02:00 /TN "CreditPyme - respaldo diario" /TR "powershell -NoProfile -ExecutionPolicy Bypass -File \"<ruta del repositorio>\database\scripts\respaldo.ps1\""

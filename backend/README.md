@@ -1,5 +1,7 @@
 # Backend (Hito 2)
 
+> **Estado vigente:** ver [`docs/entrega/estado-actual.md`](../docs/entrega/estado-actual.md) (esquema 0006, rama `hito2-auditoria-continuacion`). Las secciones siguientes conservan el registro histórico de cada fase; las cifras de pruebas y la versión 0005 que mencionan corresponden a su fecha.
+>
 > **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16, SQLAlchemy y Alembic), la fase 2B-1 (**API, autenticación y autorización**), la fase 2B-2 (**gestión administrativa y catálogo**) y la fase 2B-3 (**ventas, cronogramas, pagos, mora, cuenta corriente y cortes**). La corrección de cortes históricos requiere el esquema **0005**. Las fases 3A, 3B, 3C y 3D del frontend están integradas en `/app/`, incluidos pagos, mora, cuenta corriente y estados de cuenta.
 
 ## Aplicación web: fases 3A y 3B

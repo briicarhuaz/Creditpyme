@@ -150,3 +150,121 @@ def test_cronograma_y_obligaciones_muestran_el_mismo_estado_sin_ejecutar_cortes(
     s = entorno_api.sesion
     s.expire_all()
     assert s.get(ObligacionPago, primera["id_obligacion"]).estado == "PENDIENTE"   # consulta, no escritura
+
+
+def test_simulacion_aprobada_siempre_es_registrable(entorno_api, esc):
+    """AUD-05: caso del informe. Antes: simulación 200 y registro 500. Ahora ambos rechazan igual (409) y
+    no se persiste nada."""
+    from sqlalchemy import func, select
+
+    from app.db.modelos import Venta
+    ficha = esc.cliente_a1
+    reloj(entorno_api, 2026, 11, 20, 9, 0)
+    h = iniciar(entorno_api, esc.admin_a.email)
+    tasa = {"tipo": "EFECTIVA", "valor": "24", "periodo": "ANUAL"}
+    r = entorno_api.http.post(f"/negocio/clientes/{ficha.id_cliente}/condiciones", headers=h, json={
+        "moneda": "PEN", "limite_credito": "9999999999.99", "plazo_maximo_meses": 12, "tasa_compensatoria": tasa,
+        "tasa_moratoria": tasa, "dia_corte": 20, "hora_corte": "18:00", "dia_pago": 21})
+    assert r.status_code == 201, r.text
+    producto = crear_producto(entorno_api.sesion, esc.negocio_a, uuid.uuid4().hex[:12], "9900000000.00")
+    entorno_api.sesion.commit()
+    reloj(entorno_api, 2026, 11, 20, 18, 0)
+    cuerpo = {"id_cliente": ficha.id_cliente, "items": [{"id_producto": producto.id_producto, "cantidad": "1.00"}],
+              "modalidad": "CUOTAS", "numero_cuotas": 1}
+    sim = entorno_api.http.post("/negocio/ventas/simulacion", headers=h, json=cuerpo)
+    reg = entorno_api.http.post("/negocio/ventas", headers={**h, "Idempotency-Key": uuid.uuid4().hex}, json=cuerpo)
+    for resp in (sim, reg):
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["error"]["mensaje"] == "MONTO_FUERA_DE_RANGO"
+    s = entorno_api.sesion
+    s.expire_all()
+    assert s.scalar(select(func.count()).select_from(Venta).where(Venta.id_cliente == ficha.id_cliente)) == 0
+    # Un importe que sí cabe se simula y se registra con los mismos valores.
+    cuerpo["items"][0]["cantidad"] = "0.01"
+    sim = entorno_api.http.post("/negocio/ventas/simulacion", headers=h, json=cuerpo)
+    reg = entorno_api.http.post("/negocio/ventas", headers={**h, "Idempotency-Key": uuid.uuid4().hex}, json=cuerpo)
+    assert sim.status_code == 200 and reg.status_code == 201, (sim.text, reg.text)
+    assert sim.json()["monto_financiado"] == reg.json()["monto_financiado"]
+
+
+@pytest.mark.parametrize("nombre", ["   ", "\t \n"])
+def test_nombre_de_cliente_solo_espacios_se_rechaza(entorno_api, esc, nombre):
+    """AUD-06: 422 junto al campo y sin alta."""
+    h = iniciar(entorno_api, esc.admin_a.email)
+    antes = len(entorno_api.http.get("/negocio/clientes", headers=h).json())
+    r = entorno_api.http.post("/negocio/clientes", headers=h, json={
+        "nombres": nombre, "documento_identidad": "71234567", "telefono": None, "email": None})
+    assert r.status_code == 422 and r.json()["error"]["detalles"][0]["campo"] == "nombres", r.text
+    assert len(entorno_api.http.get("/negocio/clientes", headers=h).json()) == antes
+    # Los espacios exteriores se recortan; el nombre útil se conserva.
+    r = entorno_api.http.post("/negocio/clientes", headers=h, json={
+        "nombres": "  Ana Pérez  ", "documento_identidad": "71234567", "telefono": None, "email": None})
+    assert r.status_code == 201 and r.json()["nombres"] == "Ana Pérez"
+    assert entorno_api.http.patch(f"/negocio/clientes/{r.json()['id_cliente']}", headers=h,
+                                  json={"nombres": "   "}).status_code == 422
+
+
+def test_ciclo_de_vida_de_un_administrador_de_plataforma_creado_desde_la_aplicacion(entorno_api, esc):
+    """Alta por otro administrador (sin SQL manual), clave temporal, perfil, permisos y desactivación."""
+    http = entorno_api.http
+    plat = iniciar(entorno_api, esc.plataforma.email)
+    temporal, nueva, correo = "Temporal-Plataforma-2026", "Definitiva-Plataforma-2026", "nuevo.admin@creditpyme.pe"
+    r = http.post("/plataforma/usuarios", headers=plat, json={"email": correo, "password": temporal, "rol": "PLATAFORMA"})
+    assert r.status_code == 201 and r.json()["rol"] == "PLATAFORMA" and r.json()["debe_cambiar_clave"] is True
+    id_nuevo = r.json()["id_usuario"]
+    # Perfil distinto: no entra aunque la clave sea correcta.
+    assert http.post("/auth/login", json={"email": correo, "password": temporal, "perfil": "NEGOCIO"}).status_code == 403
+    primer = http.post("/auth/login", json={"email": correo, "password": temporal, "perfil": "PLATAFORMA"})
+    assert primer.status_code == 200 and primer.json()["debe_cambiar_clave"] is True
+    h = {"Authorization": "Bearer " + primer.json()["access_token"]}
+    assert http.get("/plataforma/negocios", headers=h).status_code == 403          # bloqueado hasta cambiar la clave
+    r = http.post("/auth/cambiar-clave", headers=h, json={"clave_actual": temporal, "clave_nueva": nueva})
+    assert r.status_code == 200
+    h = {"Authorization": "Bearer " + r.json()["access_token"]}
+    assert http.get("/plataforma/negocios", headers=h).status_code == 200
+    assert http.get("/plataforma/usuarios", headers=h).status_code == 200
+    assert http.get("/negocio/actual", headers=h).status_code == 403
+    assert http.get("/cliente/cuentas", headers=h).status_code == 403
+    # El administrador original lo desactiva: la sesión vigente y los nuevos ingresos quedan bloqueados.
+    assert http.post(f"/plataforma/usuarios/{id_nuevo}/desactivar", headers=plat).status_code == 200
+    assert http.get("/plataforma/negocios", headers=h).status_code == 401
+    assert http.post("/auth/login", json={"email": correo, "password": nueva, "perfil": "PLATAFORMA"}).status_code == 403
+
+
+def test_usuarios_informan_su_negocio_asociado(entorno_api, esc):
+    """AUD-12: administradores con su negocio, clientes con los negocios de sus fichas."""
+    plat = iniciar(entorno_api, esc.plataforma.email)
+    filas = {u["email"]: u for u in entorno_api.http.get("/plataforma/usuarios", headers=plat).json()}
+    assert [(n["nombre_comercial"], n["relacion"]) for n in filas[esc.admin_a.email]["negocios"]] == [
+        ("Bodega Santa Rosa", "ADMINISTRADOR")]
+    assert {(n["nombre_comercial"], n["relacion"]) for n in filas["multi@correo.pe"]["negocios"]} == {
+        ("Bodega Santa Rosa", "CLIENTE"), ("Minimarket Don Pepe", "CLIENTE")}
+    assert filas[esc.plataforma.email]["negocios"] == []
+    solo_negocio = entorno_api.http.get("/plataforma/usuarios?rol=NEGOCIO&estado=ACTIVO", headers=plat).json()
+    assert solo_negocio and all(u["rol"] == "NEGOCIO" and u["estado"] == "ACTIVO" for u in solo_negocio)
+
+
+def test_paneles_con_vencimientos_por_mes_cliente_y_clientes_por_negocio(entorno_api, esc):
+    """AUD-11: P02 (vencimientos por mes y por cliente) y P14 (clientes por negocio) con datos reales."""
+    from collections import defaultdict
+    caso = CASOS_CUOTAS["TEA-01"]
+    _, h, obligaciones = crear_venta(entorno_api, esc, caso, modalidad="CUOTAS")
+    r = entorno_api.http.get("/negocio/resumen", headers=h).json()
+    esperado = defaultdict(lambda: [D("0"), 0])
+    for o in obligaciones:
+        esperado[o["fecha_vencimiento"][:7]][0] += D(o["monto_total"]); esperado[o["fecha_vencimiento"][:7]][1] += 1
+    assert {v["mes"]: [D(v["monto"]), v["cuotas"]] for v in r["vencimientos_por_mes"]} == dict(esperado)
+    (cli,) = r["vencimientos_por_cliente"]
+    assert cli["id_cliente"] == esc.cliente_a1.id_cliente and cli["cuotas"] == caso["n"]
+    assert D(cli["monto"]) == sum(D(o["monto_total"]) for o in obligaciones)
+    plat = iniciar(entorno_api, esc.plataforma.email)
+    p = entorno_api.http.get("/plataforma/resumen", headers=plat).json()
+    por = {n["nombre_comercial"]: n for n in p["clientes_por_negocio"]}
+    from sqlalchemy import func, select
+
+    from app.db.modelos import Cliente
+    s = entorno_api.sesion
+    assert por["Bodega Santa Rosa"]["clientes"] == s.scalar(
+        select(func.count()).select_from(Cliente).where(Cliente.id_negocio == esc.negocio_a.id_negocio))
+    assert p["clientes_total"] == s.scalar(select(func.count()).select_from(Cliente))
+    assert entorno_api.http.get("/plataforma/resumen", headers=h).status_code == 403

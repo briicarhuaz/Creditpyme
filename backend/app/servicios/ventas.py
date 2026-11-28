@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
+from app.db.base import MONTO_MAXIMO
 from app.db.modelos import CondicionCredito, DetalleVenta, MovimientoCuenta, Negocio, ObligacionPago, Producto, Venta
 from app.finanzas import CondicionCredito as CondicionMotor
 from app.finanzas import ItemVenta, Tasa, TipoTasa, calcular_monto_venta, simular_venta_credito
@@ -188,7 +189,26 @@ def _preparar(sesion, request, ctx, datos, reloj, ficha, *, auditar):
         rechazar(r.motivo, monto, r.exceso)
     if r.cronograma is not None and any(f.cuota <= 0 for f in r.cronograma.filas):
         rechazar("CRONOGRAMA_INVIABLE", monto)
+    # AUD-05: simulación y registro comparten este control, de modo que una simulación aprobada siempre
+    # puede guardarse. Se comprueban todos los importes que se persistirán, incluido el saldo de la cuenta.
+    if max(_importes_a_persistir(sesion, id_negocio, ficha.id_cliente, items, monto, r)) > MONTO_MAXIMO:
+        rechazar("MONTO_FUERA_DE_RANGO", monto)
     return cond, productos, items, monto, instante, zona, r
+
+
+def _importes_a_persistir(sesion, id_negocio, id_cliente, items, monto, r) -> list[Decimal]:
+    valores = [monto, r.capital_credito, *(i.subtotal for i in items)]
+    if r.cronograma is not None:
+        filas = r.cronograma.filas
+        valores += [v for f in filas for v in (f.saldo_inicial, f.interes, f.amortizacion, f.cuota, f.saldo_final)]
+        total = sum((f.cuota for f in filas), CERO)
+    else:
+        valores += [r.pago_unico.interes_compensatorio, r.pago_unico.monto_vencimiento]
+        total = r.pago_unico.monto_vencimiento
+    saldo = sesion.scalar(select(MovimientoCuenta.saldo_resultante).where(
+        MovimientoCuenta.id_negocio == id_negocio, MovimientoCuenta.id_cliente == id_cliente)
+        .order_by(MovimientoCuenta.id_movimiento.desc()).limit(1)) or CERO
+    return valores + [saldo + total]
 
 
 def crear(sesion: Session, request: Request, ctx: Contexto, datos: dict, clave: str,

@@ -1,6 +1,6 @@
 # Matriz de cumplimiento del Hito 2
 
-Fuentes: *SI642 Enunciado del Trabajo Final 2026-20* (EN), informe del Hito 1 (H1: requisitos RF/RNF y diseño de interfaz) y rúbricas ABET/ICACIT del curso. Estado al 28/11/2026, rama `hito2-auditoria-integracion` (desde `despliegue-render`).
+Fuentes: *SI642 Enunciado del Trabajo Final 2026-20* (EN), informe del Hito 1 (H1: requisitos RF/RNF y diseño de interfaz) y rúbricas ABET/ICACIT del curso. Estado al 28/11/2026, rama `hito2-auditoria-continuacion`, después de corregir los 14 hallazgos de la auditoría independiente ([`docs/auditorias/2026-11-28/`](../auditorias/2026-11-28/INFORME_AUDITORIA_HITO2.md); correcciones en [`estado-actual.md`](estado-actual.md)). «Cumple» indica que los casos citados funcionaron; no certifica ausencia de defectos.
 
 Leyenda: **Cumple** (implementado y probado) · **Evidencia** (implementado; falta presentarlo en el informe/video) · **Pendiente** · **Decisión** (contradicción o ambigüedad que decide el equipo).
 
@@ -16,7 +16,7 @@ Leyenda: **Cumple** (implementado y probado) · **Evidencia** (implementado; fal
 | 6 | Pago al fin de ciclo con interés por los días de compra a pago y mora por días de atraso; compras posteriores al corte pasan al mes siguiente (EN 5) | Cumple | `pago_unico.py`, `mora.py`, `fechas.py` | Casos TEA-02, TN-03; navegador 3C (mora 10 días S/ 7.57) |
 | 7 | No permitir compras que excedan el límite (EN 5) | Cumple | Validación en simulación y registro | Casos TEA-04, TN-04; navegador 3A/3B (rechazo por exceso) |
 | 8 | No permitir pagos parciales (EN 5) | Cumple | Formulario y `PAGO_RECHAZADO` del servidor | `test_pagos.py`, navegador 3C |
-| 9 | Generar en la fecha de corte el listado de pago con compras ordenadas, intereses y mora como ítem separado (EN 6) | Cumple | `cortes.py`, estado de cuenta con compra por ítem y tabla «Intereses por mora»; tarea periódica opcional | `test_cortes*.py`, `test_cortes_programados.py`, capturas 12 y 16 |
+| 9 | Generar en la fecha de corte el listado de pago con compras ordenadas, intereses y mora como ítem separado (EN 6) | Cumple (corregido, AUD-03) | `cortes.py` ordena por fecha y hora de compra; estado de cuenta con compra por ítem y tabla «Intereses por mora»; los estados emitidos antes de la corrección conservan su orden original | `test_cortes*.py`, `test_cortes_programados.py`, capturas 12 y 16 |
 | 10 | Registrar todas las operaciones en la base de datos (Hito 2) | Cumple | Tabla `auditoria` (solo inserciones): LOGIN, LOGIN_FALLIDO, ALTA, BAJA, MODIFICACION, CAMBIO_CLAVE, VENTA, PAGO, rechazos, CORTE, ACCESO_DENEGADO | `test_gestion_auditoria_codex.py`, `test_pagos.py` |
 | 11 | Convenciones del Anexo A: base 360, prelación mora → compensatorio → capital, 2 decimales en montos y ≥ 7 en tasas (EN Anexo A) | Cumple | Motor financiero; `NUMERIC(12,2)` y `NUMERIC(12,9)` (porcentaje con 9 decimales) | 209 pruebas del motor |
 | 12 | Ayuda electrónica en cada campo (EN 6.b, H1 RNF-04) | Cumple | Botón «?» por campo, ayuda por pantalla y perfil (`guia.js`) | Navegador 3C (ayuda) |

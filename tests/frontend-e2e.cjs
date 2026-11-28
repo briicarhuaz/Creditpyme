@@ -65,6 +65,27 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await filaUsuario().getByRole('button',{name:'Desactivar',exact:true}).click();await guardar();
     await filaUsuario().getByRole('button',{name:'Reactivar',exact:true}).click();await guardar();
     await filaUsuario().getByRole('button',{name:'Restablecer clave',exact:true}).click();await campo('password').fill(temporal);await guardar();
+    // Alta de otro administrador de PLATAFORMA desde la interfaz: rol correcto, primer acceso, permisos y desactivación.
+    const otroAdmin=`plataforma.${cfg.token}@integracion.test`;
+    await page.getByRole('button',{name:'Crear usuario',exact:true}).click();
+    await campo('email').fill(otroAdmin); await campo('rol').selectOption('PLATAFORMA'); await campo('password').fill(temporal); await guardar();
+    const filaOtro=()=>page.locator('#tabla-datos tr').filter({hasText:otroAdmin});
+    await filaOtro().getByText('Administrador de plataforma').waitFor(); await filaOtro().getByText('Toda la plataforma').waitFor();
+    await page.locator('select[data-tabla-filtro="perfil"]').selectOption('PLATAFORMA');
+    assert.ok(await filaOtro().isVisible()); assert.equal(await filaUsuario().isVisible(),false);
+    await page.locator('select[data-tabla-filtro="perfil"]').selectOption('');
+    await logout(); await ir('index.html'); await page.locator('[data-perfil="PLATAFORMA"]').click(); await campo('email').fill(otroAdmin); await campo('password').fill(temporal);
+    await page.getByRole('button',{name:'Ingresar',exact:true}).click(); await page.waitForURL('**/cambiar-clave.html');
+    await campo('clave_actual').fill(temporal); await campo('clave_nueva').fill(personal); await campo('confirmacion').fill(personal);
+    await page.getByRole('button',{name:'Cambiar contraseña',exact:true}).click(); await page.waitForURL('**/plataforma/panel.html');
+    await ir('negocio/clientes.html'); await page.waitForURL('**/plataforma/panel.html');      // sin acceso a pantallas de negocio
+    await ir('plataforma/negocios.html'); await esperar(negocio);
+    await logout(); await login(cfg.plataforma,cfg.clave,false,'PLATAFORMA'); await ir('plataforma/usuarios.html');
+    await filaOtro().getByRole('button',{name:'Desactivar',exact:true}).click(); await guardar(); await estadoFila('#tabla-datos',otroAdmin,'Inactivo');
+    await logout(); await ir('index.html'); await page.locator('[data-perfil="PLATAFORMA"]').click();
+    await campo('email').fill(otroAdmin); await campo('password').fill(personal); await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+    await page.locator('#err-cuenta.is-visible').waitFor(); assert.equal(await page.evaluate(()=>sessionStorage.getItem('creditpyme.sesion')),null);
+    await login(cfg.plataforma,cfg.clave,false,'PLATAFORMA');
     await logout(); await login(admin,temporal,true);
     // Negocio recién creado: el panel calcula con PostgreSQL y muestra estados vacíos reales (sin cifras predeterminadas).
     await page.locator('#k-cartera').getByText('0.00').waitFor(); await esperar('Aún no hay ventas registradas'); await esperar('Sin cuotas por vencer');
@@ -96,6 +117,10 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     for(const [k,v] of Object.entries({codigo:'INTEG-01',descripcion:'Producto de prueba',unidad_medida:'Unidad',marca:'Marca de prueba',proveedor:'Proveedor de prueba',precio_contado:'90.00',precio_credito:'100.00'})) await campo(k).fill(v);
     await guardar(); await esperar('Producto de prueba');
     await page.getByRole('button',{name:'Editar',exact:true}).click(); await campo('precio_credito').fill('125.00'); await campo('detalle').fill('Datos persistidos desde el navegador.'); await guardar();
+    // P05a (AUD-10): detalle del producto con sus datos reales.
+    await page.getByRole('button',{name:'Detalle',exact:true}).click();
+    await page.locator('#editor').getByText('Precio para crédito').waitFor(); await page.locator('#editor').getByText('Proveedor de prueba').waitFor();
+    await page.locator('#editor [data-close]').click(); await page.locator('#editor').waitFor({state:'hidden'}).catch(()=>{});
     await page.getByRole('button',{name:'Imagen',exact:true}).click(); await campo('archivo').setInputFiles(cfg.imagen); await guardar();
     await page.locator('#tabla-productos img').first().evaluate(img=>img.complete || new Promise(resolve=>{img.onload=resolve;}));
     await page.getByRole('button',{name:'Dar de baja',exact:true}).click(); await guardar(); await estadoFila('#tabla-productos','Producto de prueba','Inactivo');

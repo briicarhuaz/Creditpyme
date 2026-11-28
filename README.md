@@ -4,7 +4,7 @@
 
 **Prototipo en línea:** https://briicarhuaz.github.io/Creditpyme/
 
-> **Estado actual:** fases **3A y 3B del Hito 2 implementadas**, con aplicación funcional en [`frontend/`](frontend/), FastAPI y PostgreSQL 0005. Abrir **http://127.0.0.1:8000/app/** con el backend en ejecución. Incluye acceso por perfil, administración, clientes, catálogo con imágenes, condiciones, ventas y cronogramas. La integración visual de pagos, mora y cortes queda para el siguiente bloque. GitHub Pages sigue mostrando el **prototipo simulado del Hito 1**, no la aplicación conectada.
+> **Estado actual (28/11/2026, rama `hito2-auditoria-continuacion`):** aplicación del Hito 2 completa en [`frontend/`](frontend/), con FastAPI y PostgreSQL (esquema **0006**): acceso real por perfil, administración de plataforma, clientes, condiciones, catálogo con imágenes, ventas y cronogramas, pagos con mora, cuenta corriente, cortes y estados de cuenta. Abrir **http://127.0.0.1:8000/app/** con el backend en ejecución. El estado verificable, las correcciones de la auditoría independiente y los pendientes están en [`docs/entrega/estado-actual.md`](docs/entrega/estado-actual.md). GitHub Pages sigue mostrando el **prototipo simulado del Hito 1**, no la aplicación conectada.
 
 Uso y configuración: [`frontend/README.md`](frontend/README.md), [`backend/README.md`](backend/README.md) y [plan de integración](docs/arquitectura/plan-integracion-frontend.md). No hay cuentas de demostración ni contraseñas reales embebidas en el frontend. Las secciones del prototipo que siguen conservan la referencia de lo entregado en el Hito 1.
 
@@ -79,11 +79,11 @@ Creditpyme/
 │   ├── requisitos/      perfiles, reglas financieras, Product Backlog, casos de uso y BPMN
 │   └── arquitectura/    arquitectura por capas y flujo de los algoritmos
 ├── prototipo-v3/        prototipo aprobado (HTML, CSS y JavaScript) — publicado en GitHub Pages
-├── frontend/            aplicación web funcional del Hito 2, fases 3A y 3B
+├── frontend/            aplicación web funcional del Hito 2 (tres perfiles, cobranza y estados de cuenta)
 ├── backend/             API REST y motor financiero del Hito 2
 ├── database/
 │   ├── design/          modelo entidad-relación y script DDL de PostgreSQL
-│   └── migrations/      migraciones Alembic del Hito 2 (0001–0005)
+│   └── migrations/      migraciones Alembic del Hito 2 (0001–0006)
 ├── tests/               pruebas de enlaces y navegación del prototipo
 └── .github/workflows/   publicación automática del prototipo en GitHub Pages
 ```

@@ -82,6 +82,8 @@ class InstanteUTC(TypeDecorator):
 
 
 MONTO = DecimalEstricto(12, 2)
+# Mayor importe que admite una columna MONTO (NUMERIC(12,2)); los resultados se validan antes de persistir (AUD-05).
+MONTO_MAXIMO = Decimal("9999999999.99")
 TASA_PORCENTUAL = DecimalEstricto(12, 9)
 CANTIDAD = DecimalEstricto(10, 2)
 INSTANTE = InstanteUTC()

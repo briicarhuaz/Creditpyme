@@ -17,7 +17,7 @@ export function tabla(headers, rows, id = 'tabla-datos', { filtros = [], placeho
   const controles = filtros.map(f => f.segmentado
     ? `<div class="segmented" role="group" aria-label="${esc(f.etiqueta)}" data-tabla-filtro="${esc(f.clave)}" data-tabla="#${id}"><button type="button" aria-pressed="true" data-value="">Todos</button>${f.opciones.map(([v,t]) => `<button type="button" aria-pressed="false" data-value="${esc(v)}">${esc(t)}</button>`).join('')}</div>`
     : `<select class="select" aria-label="${esc(f.etiqueta)}" data-tabla-filtro="${esc(f.clave)}" data-tabla="#${id}"><option value="">${esc(f.todos || 'Todos')}</option>${f.opciones.map(([v,t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`).join('');
-  const cuerpo = filas.length ? filas.map(({ celdas, datos }) => `<tr ${Object.entries(datos || {}).map(([k,v]) => `data-f-${esc(k)}="${esc(v)}"`).join(' ')}>${celdas.map((cell, i) => `<td data-label="${esc(headers[i])}"><div class="cell-value">${cell}</div></td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}"><div class="empty-state">Todavía no hay registros. Los datos guardados aparecerán aquí.</div></td></tr>`;
+  const cuerpo = filas.length ? filas.map(({ celdas, datos, id }) => `<tr ${id != null ? `data-id="${esc(id)}" class="fila-seleccionable" ` : ''}${Object.entries(datos || {}).map(([k,v]) => `data-f-${esc(k)}="${esc(v)}"`).join(' ')}>${celdas.map((cell, i) => `<td data-label="${esc(headers[i])}"><div class="cell-value">${cell}</div></td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}"><div class="empty-state">Todavía no hay registros. Los datos guardados aparecerán aquí.</div></td></tr>`;
   return `<div class="card card--flush"><div class="table-toolbar"><label class="search">${CP.icon('search')}<input class="input" type="search" aria-label="Buscar en la tabla" placeholder="${esc(placeholder)}" data-buscar="#${id}"></label>${controles}<span class="subtle" data-cuenta="#${id}">${filas.length} ${esc(unidad)}</span></div><div class="table-wrap"><table class="table table--stack"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody id="${id}" data-unidad="${esc(unidad)}">${cuerpo}</tbody></table></div></div>`;
 }
 function filtrarTabla(sel) {
@@ -27,7 +27,7 @@ function filtrarTabla(sel) {
   const filas = [...tbody.querySelectorAll(':scope > tr')].filter(tr => !tr.querySelector('.empty-state'));
   let visibles = 0;
   for (const tr of filas) {
-    const ok = (!q || tr.textContent.toLowerCase().includes(q)) && activos.every(([k, v]) => tr.getAttribute('data-f-' + k) === v);
+    const ok = (!q || tr.textContent.toLowerCase().includes(q)) && activos.every(([k, v]) => (tr.getAttribute('data-f-' + k) || '').split(' ').includes(v));
     tr.hidden = !ok; if (ok) visibles++;
   }
   const cuenta = document.querySelector(`[data-cuenta="${sel}"]`);
@@ -45,7 +45,7 @@ export function aviso(target, message, error = false) {
   if (!target) return;
   target.innerHTML = `<div class="alert alert--${error ? 'bad' : 'info'}" role="${error ? 'alert' : 'status'}">${CP.icon(error ? 'alert' : 'info')}<div>${esc(message)}</div></div>`;
 }
-const motivos = { CLIENTE_INACTIVO: 'El cliente está inactivo y no puede comprar.', SIN_CONDICION_VIGENTE: 'Primero registra las condiciones de crédito del cliente.', PRODUCTO_INACTIVO: 'Hay un producto inactivo. Actualiza la selección.', PRODUCTO_NO_DISPONIBLE: 'Un producto ya no está disponible.', CREDITO_INSUFICIENTE: 'La venta supera el crédito disponible.', MONEDA_DISTINTA: 'Hay deuda pendiente en una moneda diferente.' };
+const motivos = { CLIENTE_INACTIVO: 'El cliente está inactivo y no puede comprar.', SIN_CONDICION_VIGENTE: 'Primero registra las condiciones de crédito del cliente.', PRODUCTO_INACTIVO: 'Hay un producto inactivo. Actualiza la selección.', PRODUCTO_NO_DISPONIBLE: 'Un producto ya no está disponible.', CREDITO_INSUFICIENTE: 'La venta supera el crédito disponible.', MONEDA_DISTINTA: 'Hay deuda pendiente en una moneda diferente.', MONTO_FUERA_DE_RANGO: 'El importe de la operación (cuotas, intereses o saldo de la cuenta) supera el máximo que CreditPyme puede registrar: 9,999,999,999.99. Reduce el monto o el plazo.' };
 export function mensaje(e) { return motivos[e.message] || (e.message?.includes('CREDITO') || e.message?.includes('LIMITE') ? 'La venta excede el límite de crédito disponible. Reduce el monto o revisa las condiciones.' : e.message); }
 export function errorFormulario(form, e) {
   form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));

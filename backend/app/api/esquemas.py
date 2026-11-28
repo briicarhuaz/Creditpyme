@@ -12,7 +12,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.db.modelos import PERIODOS
 
@@ -22,7 +22,9 @@ assert set(Periodo.__args__) == set(PERIODOS)  # mismo dominio que la base y el 
 Monto = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]
 MontoPositivo = Annotated[Decimal, Field(max_digits=12, decimal_places=2, gt=0)]
 TasaPorcentual = Annotated[Decimal, Field(max_digits=12, decimal_places=9, ge=0)]
-Texto = lambda maximo, minimo=1: Annotated[str, Field(min_length=minimo, max_length=maximo)]  # noqa: E731
+# AUD-06: los textos obligatorios se recortan antes de validar su longitud: «   » no es un nombre.
+Texto = lambda maximo, minimo=1: Annotated[str, StringConstraints(strip_whitespace=True, min_length=minimo,  # noqa: E731
+                                                                  max_length=maximo)]
 
 
 class Esquema(BaseModel):
@@ -71,6 +73,13 @@ class EntradaClave(Esquema):
 
 # ---------------- Usuarios ----------------
 
+class NegocioAsociado(Esquema):
+    id_negocio: int
+    nombre_comercial: str
+    estado: str
+    relacion: Literal["ADMINISTRADOR", "CLIENTE"]
+
+
 class SalidaUsuario(Esquema):
     id_usuario: int
     email: str
@@ -78,6 +87,8 @@ class SalidaUsuario(Esquema):
     estado: str
     fecha_registro: datetime
     debe_cambiar_clave: bool
+    # AUD-12: negocios con los que se relaciona la cuenta (solo en el listado de plataforma).
+    negocios: list[NegocioAsociado] = []
 
 
 class EntradaUsuario(Esquema):
@@ -172,6 +183,22 @@ class CobroProximo(Esquema):
     moneda: str
 
 
+class VencimientoMes(Esquema):
+    moneda: str
+    mes: str = Field(description="AAAA-MM del vencimiento")
+    monto: Decimal
+    cuotas: int
+
+
+class VencimientoCliente(Esquema):
+    moneda: str
+    id_cliente: int
+    cliente: str
+    monto: Decimal
+    cuotas: int
+    proximo_vencimiento: date
+
+
 class SalidaResumenNegocio(Esquema):
     """Pantalla de inicio del negocio: cartera por moneda y cobros de los próximos días."""
     fecha: date
@@ -182,6 +209,23 @@ class SalidaResumenNegocio(Esquema):
     ventas_canceladas: int
     carteras: list[CarteraMoneda]
     cobros_proximos: list[CobroProximo]
+    vencimientos_por_mes: list[VencimientoMes] = []
+    vencimientos_por_cliente: list[VencimientoCliente] = []
+
+
+class ClientesPorNegocio(Esquema):
+    id_negocio: int
+    nombre_comercial: str
+    rubro: str
+    estado: str
+    clientes: int
+    clientes_activos: int
+
+
+class SalidaResumenPlataforma(Esquema):
+    """AUD-11 (P14): distribución real de clientes por negocio."""
+    clientes_total: int
+    clientes_por_negocio: list[ClientesPorNegocio]
 
 
 class SalidaCreditoCliente(Esquema):

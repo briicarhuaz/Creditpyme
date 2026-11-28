@@ -36,12 +36,13 @@ from app.api.esquemas import (
     SalidaObligaciones,
     SalidaPortal,
     SalidaProducto,
+    SalidaResumenNegocio,
     SalidaRegistroPago,
     SalidaVenta,
     SalidaSimulacionVenta,
 )
 from app.config import Configuracion
-from app.servicios import catalogo, clientes, condiciones, cortes, pagos, ventas
+from app.servicios import catalogo, clientes, condiciones, cortes, pagos, resumen, ventas
 from app.servicios.reloj import Reloj
 from app.tiempo import a_hora_local
 
@@ -153,6 +154,13 @@ def listar_ventas(id_cliente: Annotated[int | None, Query(gt=0, le=2**63 - 1)] =
 def obtener_venta(id_venta: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
                   sesion: Session = SESION):
     return ventas.presentar(sesion, ventas.obtener_propia(sesion, request, ctx, id_venta))
+
+
+@router.get("/resumen", response_model=SalidaResumenNegocio,
+            summary="Cartera del negocio a la fecha local: capital por cobrar, vencidas y cobros próximos")
+def resumen_negocio(ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION,
+                    reloj: Reloj = Depends(obtener_reloj)):
+    return resumen.resumen_negocio(sesion, ctx, reloj)
 
 
 @router.get("/actual", response_model=NegocioResumen, summary="Negocio que administra la sesión")

@@ -270,7 +270,9 @@ def test_no_existe_autorregistro(entorno_api, esc):
     """Sin token, ninguna ruta que crea cuentas o negocios responde; tampoco existen rutas de registro público."""
     esquema = entorno_api.app.openapi()["paths"]
     publicas = {(ruta, m) for ruta, ops in esquema.items() for m, op in ops.items() if not op.get("security")}
-    assert publicas == {("/salud", "get"), ("/auth/login", "post"), ("/medios/productos/{archivo}", "get")}
+    # /auth/cuentas-revision es de solo lectura: publica correos configurados (nunca claves) y no crea nada.
+    assert publicas == {("/salud", "get"), ("/auth/login", "post"), ("/medios/productos/{archivo}", "get"),
+                        ("/auth/cuentas-revision", "get")}
     for ruta in ("/auth/registro", "/auth/register", "/usuarios"):
         assert entorno_api.http.post(ruta, json={"email": "nuevo@x.pe", "password": CLAVE, "rol": "PLATAFORMA"}
                                      ).status_code in (404, 405)

@@ -269,7 +269,7 @@ export async function resumenCliente(me) {
     const cuenta = me.cuentas.find(c => c.id_cliente === r.id_cliente);
     const vencidas = r.obligaciones.filter(o => o.estado === 'VENCIDA').length;
     const proxima = r.obligaciones.filter(o => o.estado !== 'PAGADA').sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento))[0];
-    return { id_cliente: r.id_cliente, negocio: cuenta?.negocio || r.nombre_comercial, exigible: r.totales.total_exigible, vencidas, proxima, disponible: r.credito_disponible };
+    return { id_cliente: r.id_cliente, negocio: cuenta?.negocio || r.nombre_comercial, exigible: r.totales.total_exigible, vencidas, proxima, disponible: r.credito_disponible, utilizado: r.credito_utilizado };
   });
 }
 

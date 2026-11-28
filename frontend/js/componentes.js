@@ -10,9 +10,36 @@ export function activar() { CP.expand(document); CP_MARCA.pintar(document); }
 export function cabecera(title, subtitle, action = '') {
   return `<div class="page-head"><div><div class="breadcrumb">CreditPyme / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><div class="page-head__actions">${action}</div></div><div id="aviso-pagina" aria-live="polite"></div>`;
 }
-export function tabla(headers, rows, id = 'tabla-datos') {
-  return `<div class="card card--flush"><div class="table-toolbar"><label class="search">${CP.icon('search')}<input class="input" type="search" aria-label="Buscar en la tabla" placeholder="Buscar…" data-filter="#${id}"></label><span class="subtle">${rows.length} registros</span></div><div class="table-wrap"><table class="table table--stack"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody id="${id}">${rows.length ? rows.map(cells => `<tr>${cells.map((cell, i) => `<td data-label="${esc(headers[i])}"><div class="cell-value">${cell}</div></td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}"><div class="empty-state">Todavía no hay registros. Los datos guardados aparecerán aquí.</div></td></tr>`}</tbody></table></div></div>`;
+// Filtros opcionales (prototipo aprobado): [{clave, etiqueta, opciones:[[valor,texto]], segmentado}]. Cada fila
+// puede ser un arreglo de celdas o {celdas, datos:{clave:valor}}; los filtros se combinan con la búsqueda.
+export function tabla(headers, rows, id = 'tabla-datos', { filtros = [], placeholder = 'Buscar…', unidad = 'registros' } = {}) {
+  const filas = rows.map(r => Array.isArray(r) ? { celdas: r, datos: {} } : r);
+  const controles = filtros.map(f => f.segmentado
+    ? `<div class="segmented" role="group" aria-label="${esc(f.etiqueta)}" data-tabla-filtro="${esc(f.clave)}" data-tabla="#${id}"><button type="button" aria-pressed="true" data-value="">Todos</button>${f.opciones.map(([v,t]) => `<button type="button" aria-pressed="false" data-value="${esc(v)}">${esc(t)}</button>`).join('')}</div>`
+    : `<select class="select" aria-label="${esc(f.etiqueta)}" data-tabla-filtro="${esc(f.clave)}" data-tabla="#${id}"><option value="">${esc(f.todos || 'Todos')}</option>${f.opciones.map(([v,t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`).join('');
+  const cuerpo = filas.length ? filas.map(({ celdas, datos }) => `<tr ${Object.entries(datos || {}).map(([k,v]) => `data-f-${esc(k)}="${esc(v)}"`).join(' ')}>${celdas.map((cell, i) => `<td data-label="${esc(headers[i])}"><div class="cell-value">${cell}</div></td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}"><div class="empty-state">Todavía no hay registros. Los datos guardados aparecerán aquí.</div></td></tr>`;
+  return `<div class="card card--flush"><div class="table-toolbar"><label class="search">${CP.icon('search')}<input class="input" type="search" aria-label="Buscar en la tabla" placeholder="${esc(placeholder)}" data-buscar="#${id}"></label>${controles}<span class="subtle" data-cuenta="#${id}">${filas.length} ${esc(unidad)}</span></div><div class="table-wrap"><table class="table table--stack"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody id="${id}" data-unidad="${esc(unidad)}">${cuerpo}</tbody></table></div></div>`;
 }
+function filtrarTabla(sel) {
+  const tbody = document.querySelector(sel); if (!tbody) return;
+  const q = (document.querySelector(`[data-buscar="${sel}"]`)?.value || '').trim().toLowerCase();
+  const activos = [...document.querySelectorAll(`[data-tabla="${sel}"]`)].map(el => [el.dataset.tablaFiltro, el.tagName === 'SELECT' ? el.value : (el.querySelector('[aria-pressed="true"]')?.dataset.value || '')]).filter(([, v]) => v);
+  const filas = [...tbody.querySelectorAll(':scope > tr')].filter(tr => !tr.querySelector('.empty-state'));
+  let visibles = 0;
+  for (const tr of filas) {
+    const ok = (!q || tr.textContent.toLowerCase().includes(q)) && activos.every(([k, v]) => tr.getAttribute('data-f-' + k) === v);
+    tr.hidden = !ok; if (ok) visibles++;
+  }
+  const cuenta = document.querySelector(`[data-cuenta="${sel}"]`);
+  if (cuenta) cuenta.textContent = visibles === filas.length ? `${filas.length} ${tbody.dataset.unidad}` : `${visibles} de ${filas.length} ${tbody.dataset.unidad}`;
+}
+document.addEventListener('input', e => { const sel = e.target.dataset?.buscar; if (sel) filtrarTabla(sel); });
+document.addEventListener('change', e => { if (e.target.dataset?.tablaFiltro) filtrarTabla(e.target.dataset.tabla); });
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('.segmented[data-tabla-filtro] button'); if (!b) return;
+  const grupo = b.parentElement; grupo.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  filtrarTabla(grupo.dataset.tabla);
+});
 export const kpi = (label, value, meta = '') => `<div class="kpi"><div class="kpi__label">${esc(label)}</div><div class="kpi__value">${esc(value)}</div><div class="kpi__meta">${esc(meta)}</div></div>`;
 export function aviso(target, message, error = false) {
   if (!target) return;

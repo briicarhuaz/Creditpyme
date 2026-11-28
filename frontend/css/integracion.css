@@ -84,3 +84,6 @@
   .table-wrap { overflow:visible; }
 }
 #aviso-pagina:not(:empty) { margin-bottom:16px; }
+
+/* Importes sin corte de línea en tablas (auditoría visual frente al prototipo). */
+.nowrap { white-space:nowrap; }

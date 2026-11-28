@@ -106,6 +106,8 @@ Batería completa del 28/11/2026 (auditoría de integración, rama `hito2-audito
 
 Además se simuló el arranque de Render en local (`entorno=produccion`, base nueva, `alembic upgrade head` 0001→0006, cuenta inicial por variables) y se recorrió en Edge: raíz → `/app/`, `/salud` con esquema 0006, `/docs` y `/openapi.json` ocultos (404), cambio de clave temporal obligatorio y panel de plataforma, sin errores de JavaScript.
 
+Continuación de la auditoría visual frente a `prototipo-v3/` (28/11/2026, rama `hito2-auditoria-continuacion`): **751 pruebas aprobadas, 0 fallidas** (228 unitarias del motor financiero y 523 de integración, incluidos los dos recorridos de Playwright en Edge). Se añadieron `test_acceso_revision_y_resumen.py` (accesos de revisión por perfil: solo cuentas activas con el rol anunciado, sin contraseñas; resumen de cartera del negocio comparado con las obligaciones en PostgreSQL y aislado por negocio) y comprobaciones de los filtros de clientes y catálogo en `frontend-e2e.cjs`. La espera del estado «Inactivo» se comprueba ahora en la insignia de la fila: el filtro de estado del prototipo contiene una opción oculta con ese texto.
+
 La tabla siguiente corresponde al cierre anterior (725 pruebas):
 
 | Grupo | Pruebas |

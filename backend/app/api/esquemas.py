@@ -145,6 +145,42 @@ class ClienteResumen(Esquema):
     invitacion_pendiente: bool = False
 
 
+class CarteraMoneda(Esquema):
+    moneda: str
+    capital_por_cobrar: Decimal
+    clientes_con_deuda: int
+    obligaciones_vencidas: int
+    monto_vencido: Decimal = Field(description="Cuotas vencidas sin la mora, que se liquida al pagar")
+    cuotas_proximas: int
+    monto_proximo: Decimal
+    linea_total: Decimal | None
+    linea_disponible: Decimal | None
+
+
+class CobroProximo(Esquema):
+    id_obligacion: int
+    id_cliente: int
+    cliente: str
+    id_venta: int
+    numero_cuota: int
+    total_cuotas: int
+    fecha_vencimiento: date
+    monto_total: Decimal
+    moneda: str
+
+
+class SalidaResumenNegocio(Esquema):
+    """Pantalla de inicio del negocio: cartera por moneda y cobros de los próximos días."""
+    fecha: date
+    dias_proximos: int
+    clientes_total: int
+    clientes_activos: int
+    ventas_vigentes: int
+    ventas_canceladas: int
+    carteras: list[CarteraMoneda]
+    cobros_proximos: list[CobroProximo]
+
+
 class SalidaCreditoCliente(Esquema):
     """Resumen de crédito por cliente (misma regla que /clientes/{id}/obligaciones)."""
     id_cliente: int
@@ -194,6 +230,12 @@ class CuentaCliente(Esquema):
     id_negocio: int
     negocio: str
     nombres: str
+
+
+class CuentaRevision(Esquema):
+    perfil: Literal["negocio", "cliente", "plataforma"]
+    email: str
+    descripcion: str
 
 
 class SalidaYo(Esquema):

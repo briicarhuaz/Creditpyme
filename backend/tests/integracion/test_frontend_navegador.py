@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Configuracion
 from app.main import crear_app
-from app.db.modelos import Cliente, CondicionCredito, Negocio, Producto, Usuario, Venta
+from app.db.modelos import Cliente, CondicionCredito, Negocio, Pago, Producto, Usuario, Venta
 
 from .api_datos import CLAVE
 from .consistencia import verificar_consistencia
@@ -88,6 +88,9 @@ def test_recorrido_completo_escritorio_movil_y_persistencia(motor, tmp_path):
             ventas = s.scalars(select(Venta).where(Venta.id_negocio == n.id_negocio)).all()
             assert len(ventas) == 1
             assert ventas[0].monto_venta == 250 and len(ventas[0].obligaciones) == 6
+            pagos = s.scalars(select(Pago).where(Pago.id_cliente == cliente.id_cliente)).all()
+            assert len(pagos) == 1 and pagos[0].monto_capital > 0 and pagos[0].excedente == 0
+            assert sorted(o.estado for o in ventas[0].obligaciones) == ["PAGADA"] + ["PENDIENTE"] * 5
             verificar_consistencia(s, n.id_negocio, cliente.id_cliente)
         (evidencias / "resultado.json").write_text(json.dumps(resumen, indent=2, ensure_ascii=False), encoding="utf-8")
     finally:

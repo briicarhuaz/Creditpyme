@@ -60,7 +60,7 @@
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function badge(text) {
-    const map = { "Activo": "ok", "Al día": "ok", "Vigente": "ok", "Pagada": "ok", "Por vencer": "warn", "En gracia": "ok", "Vencida": "bad", "Rechazada": "bad", "Inactivo": "info", "Cancelada": "info" };
+    const map = { "Activo": "ok", "Al día": "ok", "Vigente": "ok", "Pagada": "ok", "Pendiente": "warn", "Por vencer": "warn", "En gracia": "ok", "Vencida": "bad", "Rechazada": "bad", "Inactivo": "info", "Cancelada": "info" };
     return '<span class="badge badge--' + (map[text] || "info") + '">' + esc(text) + "</span>";
   }
   function help(title, text) {

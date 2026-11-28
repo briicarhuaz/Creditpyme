@@ -3,7 +3,7 @@ export const esc = value => CP.esc(value ?? '');
 export const $ = (selector, base = document) => base.querySelector(selector);
 export const money = (value, moneda = 'PEN') => value == null ? '—' : new Intl.NumberFormat('es-PE', { style: 'currency', currency: moneda }).format(value);
 export const fecha = value => value ? (value.includes('T') ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value)) : value.split('-').reverse().join('/')) : '—';
-export const badge = estado => CP.badge(({ ACTIVO: 'Activo', INACTIVO: 'Inactivo', VIGENTE: 'Vigente', PAGADA: 'Pagada', VENCIDA: 'Vencida', CANCELADA: 'Cancelada' })[estado] || estado);
+export const badge = estado => CP.badge(({ ACTIVO: 'Activo', INACTIVO: 'Inactivo', VIGENTE: 'Vigente', PAGADA: 'Pagada', VENCIDA: 'Vencida', PENDIENTE: 'Pendiente', CANCELADA: 'Cancelada' })[estado] || estado);
 export const btn = (text, action, id = '', secondary = true) => `<button type="button" class="btn btn--${secondary ? 'secondary' : 'primary'} btn--sm" data-action="${action}" data-id="${esc(id)}">${esc(text)}</button>`;
 export const link = (text, path) => `<a class="btn btn--secondary btn--sm" href="${url(path)}">${esc(text)}</a>`;
 export function activar() { CP.expand(document); CP_MARCA.pintar(document); }

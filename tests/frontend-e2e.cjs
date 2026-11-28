@@ -95,7 +95,24 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await esperar('Condiciones originales de la operación'); assert.equal(await page.locator('#tabla-cronograma tr').count(),6);
     const ventas=(await request('/negocio/ventas')).body; assert.equal(ventas.length,1); assert.equal(ventas[0].monto_venta,'250.00');
     await page.screenshot({animations:'disabled',path:evidencia('05-cronograma-persistido'),fullPage:true});
+    // Cobranza sobre la venta creada desde la interfaz: pago de la cuota 1, saldo, cuenta corriente y cortes.
+    const antesPago=(await request(`/negocio/clientes/${idCliente}/obligaciones`)).body;
+    assert.equal(antesPago.obligaciones.length,6);
+    await ir('negocio/pagos.html?cliente='+idCliente); await page.locator('#tabla-obligaciones tr').first().waitFor();
+    await page.getByRole('button',{name:'Registrar pago',exact:true}).first().click();
+    await page.locator('#editor').getByText('Total exigible').waitFor();
+    await page.getByRole('button',{name:'Confirmar pago',exact:true}).click(); await page.locator('#editor').waitFor({state:'detached'});
+    await page.locator('#aviso-pagina').getByText('registrado').waitFor();
+    const trasPago=(await request(`/negocio/clientes/${idCliente}/obligaciones`)).body;
+    assert.equal(trasPago.obligaciones.length,5); assert.ok(Number(trasPago.credito_utilizado)<Number(antesPago.credito_utilizado));
+    assert.ok(Number(trasPago.credito_disponible)>Number(antesPago.credito_disponible));
+    await page.screenshot({animations:'disabled',path:evidencia('05b-pago-cuota'),fullPage:true});
+    await ir('negocio/cuenta-corriente.html?cliente='+idCliente); await page.locator('#tabla-movimientos tr').filter({hasText:'Pago'}).waitFor();
+    await ir('negocio/estado-cuenta.html?cliente='+idCliente); await page.getByRole('button',{name:'Generar cortes vencidos',exact:true}).click(); await guardar();
+    await page.locator('#aviso-pagina').getByText('Cortes procesados').waitFor();
     await logout(); await login(cliente,temporal,true); await esperar('Mi portal');
+    await ir('cliente/obligaciones.html?estado=PAGADA'); await page.locator('#tabla-obligaciones tr').filter({hasText:'Pagada'}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Registrar pago'}).count(),0);
     await ir('cliente/cuotas.html?venta='+ventas[0].id_venta); await esperar('Condiciones originales de la operación');
     assert.equal(await page.locator('#tabla-cronograma tr').count(),6); assert.equal((await request('/negocio/clientes')).status,403);
     await ir('negocio/clientes.html'); await page.waitForURL('**/cliente/portal.html');
@@ -120,7 +137,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     const servicio=page.locator('#tabla-productos tr').filter({hasText:'Servicio de prueba móvil'});
     await servicio.getByRole('button',{name:'Dar de baja',exact:true}).click();await guardar();
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({perfiles:3,errores_javascript:errors.length,negocio:negocio,venta:ventas[0].id_venta,cuotas:6,ventas_duplicadas:0,escritorio:'1440x1000',movil:'390x844',persistencia:'PostgreSQL con commits reales',capturas:8}));
+    console.log(JSON.stringify({perfiles:3,errores_javascript:errors.length,negocio:negocio,venta:ventas[0].id_venta,cuotas:6,ventas_duplicadas:0,escritorio:'1440x1000',movil:'390x844',persistencia:'PostgreSQL con commits reales',capturas:9,pago_cuota:1}));
   } catch(e) { await page.screenshot({animations:'disabled',path:evidencia('fallo'),fullPage:true}).catch(()=>{}); throw e; }
   finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -1,5 +1,7 @@
 # Arquitectura de CreditPyme
 
+La preparación actual del Hito 2 y el mapeo de pantallas a endpoints están en el [plan de integración del frontend](plan-integracion-frontend.md). Las secciones siguientes conservan el diseño de referencia del Hito 1; la API y PostgreSQL 0005 ya están implementados y validados.
+
 ![Arquitectura por capas](diag-arquitectura.png)
 
 El **Hito 1** implementa solo la capa de presentación: páginas HTML independientes con CSS y JavaScript, una por pantalla, que usan datos simulados en el navegador ([`prototipo-v3/`](../../prototipo-v3/)). La API, la base de datos y las tareas programadas se construirán en el **Hito 2**.

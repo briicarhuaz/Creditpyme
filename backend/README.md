@@ -30,6 +30,25 @@ cd backend
 
 Variables de entorno (archivo `.env` de la raíz, plantilla en `.env.example`): `CREDITPYME_JWT_SECRETO` (obligatorio, ≥ 32 caracteres, sin valor por defecto), `CREDITPYME_JWT_MINUTOS` (30), `CREDITPYME_ENTORNO` (`desarrollo` / `pruebas` / `produccion`) y `CREDITPYME_CORS_ORIGENES`.
 
+### Conectividad y CORS
+
+El entorno local utiliza la API en `http://127.0.0.1:8000` y el servidor estático en el puerto 8731. Para el frontend se permiten únicamente los orígenes que figuren en la variable de entorno:
+
+```dotenv
+CREDITPYME_ENTORNO=desarrollo
+CREDITPYME_CORS_ORIGENES=http://localhost:8731,http://127.0.0.1:8731
+```
+
+Un origen contiene esquema, host y puerto, sin ruta ni barra final. No se configura `/prototipo-v3/` como origen. Un valor vacío no habilita CORS; los comodines, `null`, credenciales y rutas se rechazan al iniciar. Cada entorno debe declarar su lista concreta; cuando exista un despliegue, se utilizará su origen HTTPS real en lugar de copiar la lista local. No se agregan dominios de producción supuestos ni se modifica `.env` desde el código.
+
+Las cabeceras permitidas son `Authorization`, `Content-Type` e `Idempotency-Key`; los métodos son GET, POST, PUT, PATCH y DELETE. OPTIONS lo atiende el middleware. Se mantiene `allow_credentials=False`: la autenticación usa Bearer en la cabecera y no cookies. Un origen ajeno no obtiene `Access-Control-Allow-Origin`; una petición de preflight con origen, método o cabecera no permitidos recibe 400. CORS no sustituye la autenticación ni los permisos de los endpoints.
+
+Pruebas: `tests/integracion/test_api_infraestructura.py` y `test_api_cors.py`. Esta última inicia Uvicorn en un puerto loopback temporal y verifica HTTP real, preflight de ventas, login de los tres perfiles, consultas autorizadas, rechazos 401/403 y una venta con repetición idempotente. Usa exclusivamente `creditpyme_pruebas`, dentro de la transacción reversible de la fixture; el servidor temporal se cierra al terminar. Las comprobaciones de desarrollo solo requieren `/salud`, `/docs`, `/openapi.json`, preflight y una ruta privada sin credenciales, sin crear datos de demostración.
+
+Validación del cierre del 27/11/2026: 60 pruebas de cortes/migraciones, 33 de conectividad/CORS y batería completa de **702 pruebas aprobadas**, con integración obligatoria. El respaldo previo a la actualización de desarrollo se restauró en una base temporal y se compararon los registros de las 13 tablas; después se verificó la conservación de registros y la coincidencia entre modelos y migraciones en 0005. Los respaldos y logs operativos se conservan fuera de Git.
+
+La siguiente fase está delimitada en el [plan de integración del frontend](../docs/arquitectura/plan-integracion-frontend.md). El prototipo no se ha modificado durante esta preparación.
+
 La documentación completa de cada ruta está en `/docs`. Resumen:
 
 | Grupo | Rutas | Perfil |

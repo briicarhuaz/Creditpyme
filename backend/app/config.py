@@ -9,7 +9,7 @@ prioridad sobre el archivo.
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 ARCHIVO_ENV = RAIZ_REPOSITORIO / ".env"
@@ -79,6 +79,21 @@ def validar_secreto(secreto: str) -> None:
         raise RuntimeError("CREDITPYME_JWT_SECRETO tiene muy poca variedad de caracteres; genere uno aleatorio")
 
 
+def validar_origen_cors(origen: str) -> None:
+    """Solo orígenes HTTP(S) concretos, sin rutas, comodines ni credenciales."""
+    try:
+        partes = urlsplit(origen)
+        valido = (partes.scheme in {"http", "https"} and partes.hostname
+                  and "*" not in origen and partes.username is None and partes.password is None
+                  and not partes.path and not partes.query and not partes.fragment
+                  and (partes.port is None or 1 <= partes.port <= 65535)
+                  and not any(c.isspace() for c in origen))
+    except ValueError:
+        valido = False
+    if not valido:
+        raise RuntimeError("CREDITPYME_CORS_ORIGENES solo admite orígenes http(s) explícitos, sin rutas ni comodines")
+
+
 @dataclass(frozen=True)
 class Configuracion:
     """Ajustes de la API. Ningún secreto tiene valor por defecto."""
@@ -100,6 +115,8 @@ class Configuracion:
         if self.entorno not in ENTORNOS:
             raise RuntimeError(f"CREDITPYME_ENTORNO debe ser uno de {ENTORNOS}")
         validar_secreto(self.jwt_secreto)
+        for origen in self.cors_origenes:
+            validar_origen_cors(origen)
         if not 1 <= self.jwt_minutos <= 24 * 60:
             raise RuntimeError("CREDITPYME_JWT_MINUTOS debe estar entre 1 y 1440")
 

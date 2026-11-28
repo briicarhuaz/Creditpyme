@@ -57,7 +57,7 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
             allow_origins=list(config.cors_origenes),
             allow_credentials=False,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         )
 
     @app.middleware("http")

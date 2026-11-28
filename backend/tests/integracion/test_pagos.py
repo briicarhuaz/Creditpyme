@@ -30,10 +30,11 @@ def esc(entorno_api):
     return poblar(entorno_api.sesion)
 
 
-def crear_venta(entorno, esc, caso=None, *, ficha=None, negocio=None, email=None, modalidad="UNICO"):
+def crear_venta(entorno, esc, caso=None, *, ficha=None, negocio=None, email=None, modalidad="UNICO", dia_corte=30):
     caso = caso or CASOS_PAGO_UNICO["TEA-02"]
     ficha, negocio = ficha or esc.cliente_a1, negocio or esc.negocio_a
-    crear_condicion(entorno.sesion, ficha, limite=caso["limite"], tasa=caso["tasa"], mora=caso["mora"])
+    crear_condicion(entorno.sesion, ficha, limite=caso["limite"], tasa=caso["tasa"], mora=caso["mora"],
+                    dia_corte=dia_corte)
     producto = crear_producto(entorno.sesion, negocio, uuid.uuid4().hex[:12], str(caso["monto"]))
     entorno.sesion.commit()
     entorno.app.state.reloj = RelojFijo(a_instante(caso["compra"], negocio.zona_horaria))

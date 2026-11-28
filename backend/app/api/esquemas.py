@@ -441,6 +441,7 @@ class SalidaEstadoCuentaResumen(Esquema):
     id_cliente: int
     fecha_corte: datetime
     fecha_pago: date
+    moneda: Literal["PEN", "USD"] | None
     fecha_generacion: datetime
     total_capital: Decimal
     total_compensatorio: Decimal

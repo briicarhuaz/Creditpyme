@@ -567,7 +567,10 @@ class EstadoCuenta(Base):
 
     __tablename__ = "estado_cuenta"
     __table_args__ = (
-        UniqueConstraint("id_cliente", "fecha_corte"),
+        # Cada venta conserva su calendario. Dos calendarios pueden cerrar en el
+        # mismo instante y tener fechas de pago diferentes durante la transición.
+        UniqueConstraint("id_cliente", "fecha_corte", "fecha_pago", "moneda",
+                         name="uq_estado_cuenta_id_cliente_fecha_corte", postgresql_nulls_not_distinct=True),
         UniqueConstraint("id_negocio", "id_cliente", "id_estado_cuenta"),
         ForeignKeyConstraint(
             ["id_negocio", "id_cliente"], ["cliente.id_negocio", "cliente.id_cliente"], name="fk_estado_cuenta_cliente_negocio"
@@ -575,6 +578,7 @@ class EstadoCuenta(Base):
         ck("total_capital >= 0", "total_capital"),
         ck("total_compensatorio >= 0", "total_comp"),
         ck("total_moratorio >= 0", "total_mora"),
+        ck("moneda IS NULL OR moneda IN ('PEN', 'USD')", "moneda"),
         ck("total_pagar = total_capital + total_compensatorio + total_moratorio", "total_cuadra"),  # Corrección
         Index("ix_estado_cuenta_negocio_corte", "id_negocio", "fecha_corte"),
         {"comment": "Listado de pago de cada cliente en cada corte"},
@@ -585,6 +589,8 @@ class EstadoCuenta(Base):
     id_cliente: Mapped[int] = mapped_column(BigInteger)
     fecha_corte: Mapped[datetime] = mapped_column(INSTANTE, comment="Instante de corte del ciclo")
     fecha_pago: Mapped[date] = mapped_column(Date)
+    # NULL solo para fotografías anteriores a 0005: no se inventa su moneda.
+    moneda: Mapped[str | None] = mapped_column(String(3))
     total_capital: Mapped[Decimal] = mapped_column(MONTO, server_default="0")
     total_compensatorio: Mapped[Decimal] = mapped_column(MONTO, server_default="0")
     total_moratorio: Mapped[Decimal] = mapped_column(MONTO, server_default="0")

@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--email", required=True)
     medios = sub.add_parser("limpiar-medios", help="Elimina imágenes del catálogo que ningún producto usa")
     medios.add_argument("--simular", action="store_true", help="Solo lista los archivos, sin borrarlos")
-    corte = sub.add_parser("corte", help="Genera el último estado de cuenta vencido de cada cliente activo")
+    corte = sub.add_parser("corte", help="Recupera los cortes vencidos de los calendarios originales de cada cliente activo")
     corte.add_argument("--fecha-hora", type=_fecha_hora_local, help="Fecha y hora ISO local del negocio, sin zona")
     corte.add_argument("--id-negocio", type=_id_negocio)
     args = parser.parse_args(argv)

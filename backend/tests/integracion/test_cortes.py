@@ -120,7 +120,7 @@ def test_octubre_limite_temporal_detalles_totales_y_auditoria(entorno_api, esc, 
     assert [e["fecha_corte"] for e in historial] == sorted((e["fecha_corte"] for e in historial), reverse=True)
     assert all("detalles" not in e for e in historial)
     assert historial[0]["id_estado_cuenta"] == resumen["generados"][0]
-    assert generar(entorno_api, h) == {"generados": [], "existentes": 1, "sin_deuda": 0}
+    assert generar(entorno_api, h) == {"generados": [], "existentes": 2, "sin_deuda": 0}
     assert len(auditoria(entorno_api, accion="CORTE", id_registro=e["id_estado_cuenta"])) == 1
 
 
@@ -132,7 +132,7 @@ def test_mora_al_corte_no_cambia_tras_pago_y_movimientos(entorno_api, esc, venta
     r = entorno_api.http.post(f"/negocio/clientes/{esc.cliente_a1.id_cliente}/condiciones", headers=h, json=nueva)
     assert r.status_code == 201, r.text
     fijar(entorno_api, CORTE)
-    identificador = generar(entorno_api, h)["generados"][0]
+    identificador = generar(entorno_api, h)["generados"][-1]
     antes = detalle(entorno_api, h, identificador)
     caso = CASOS_PAGO_UNICO["TEA-02"]
     obligacion_motor = Obligacion(D(o["amortizacion"]), D(o["interes_compensatorio"]), date(2026, 10, 5))
@@ -152,7 +152,7 @@ def test_mora_al_corte_no_cambia_tras_pago_y_movimientos(entorno_api, esc, venta
     assert D(r.json()["monto_interes_moratorio"]) == al_pagar.interes_moratorio > esperado.interes_moratorio
     assert detalle(entorno_api, h, identificador) == antes
     # Incluso ya pagada, repetir el mismo ciclo encuentra la fotografía anterior.
-    assert generar(entorno_api, h)["existentes"] == 1
+    assert generar(entorno_api, h)["existentes"] == 2
     movimientos = entorno_api.http.get(f"/negocio/clientes/{esc.cliente_a1.id_cliente}/movimientos", headers=h)
     assert movimientos.status_code == 200, movimientos.text
     filas = movimientos.json()
@@ -200,16 +200,19 @@ def test_no_incluye_pagadas_ni_venta_del_ciclo_futuro(entorno_api, esc, venta):
         "modalidad": "UNICO"})
     assert r.status_code == 201 and r.json()["fecha_pago_ciclo"] == "2026-12-05", r.text
     fijar(entorno_api, CORTE)
-    assert generar(entorno_api, h) == {"generados": [], "existentes": 0, "sin_deuda": 1}
+    resumen = generar(entorno_api, h)
+    assert len(resumen["generados"]) == 1 and resumen["sin_deuda"] == 1
+    # Pagada antes de octubre, pero aún pendiente en el corte de septiembre.
+    e = detalle(entorno_api, h, resumen["generados"][0])
+    assert datetime.fromisoformat(e["fecha_corte"].replace("Z", "+00:00")) == a_instante(datetime(2026, 9, 30, 23, 59))
+    assert [d["id_obligacion"] for d in e["detalles"]] == [obligaciones[0]["id_obligacion"]]
 
 
-def test_fin_de_mes_y_cambio_de_anio(entorno_api, esc, venta):
-    _, h, _ = venta
-    r = entorno_api.http.post(f"/negocio/clientes/{esc.cliente_a1.id_cliente}/condiciones", headers=h,
-                              json={**TEA_01, "dia_corte": 31})
-    assert r.status_code == 201, r.text
+def test_fin_de_mes_y_cambio_de_anio(entorno_api, esc):
+    # El calendario debe pertenecer a la venta, no cambiarla retroactivamente.
+    _, h, _ = crear_venta(entorno_api, esc, dia_corte=31)
     fijar(entorno_api, datetime(2026, 11, 30, 23, 59))
-    e = detalle(entorno_api, h, generar(entorno_api, h)["generados"][0])
+    e = detalle(entorno_api, h, generar(entorno_api, h)["generados"][-1])
     assert datetime.fromisoformat(e["fecha_corte"].replace("Z", "+00:00")) == a_instante(datetime(2026, 11, 30, 23, 59))
     assert e["fecha_pago"] == "2026-12-05"
     fijar(entorno_api, datetime(2027, 1, 1, 0))
@@ -223,11 +226,12 @@ def test_inactivo_sin_condicion_sin_deuda_y_solo_deuda_futura(entorno_api, esc):
     crear_condicion(entorno_api.sesion, esc.cliente_a2)
     entorno_api.sesion.commit()
     fijar(entorno_api, datetime(2026, 9, 30, 23, 59))
-    assert generar(entorno_api, h) == {"generados": [], "existentes": 0, "sin_deuda": 2}
+    # Solo las ventas originan calendarios: una ficha sin deuda nunca genera ciclos ficticios.
+    assert generar(entorno_api, h) == {"generados": [], "existentes": 0, "sin_deuda": 1}
     r = entorno_api.http.post(f"/negocio/clientes/{esc.cliente_a1.id_cliente}/desactivar", headers=h)
     assert r.status_code == 200, r.text
     fijar(entorno_api, CORTE)
-    assert generar(entorno_api, h) == {"generados": [], "existentes": 0, "sin_deuda": 1}
+    assert generar(entorno_api, h) == {"generados": [], "existentes": 0, "sin_deuda": 0}
 
 
 def test_negocio_inactivo_se_omite(entorno_api, esc, venta):
@@ -240,7 +244,8 @@ def test_negocio_inactivo_se_omite(entorno_api, esc, venta):
 def test_aislamiento_negocios_clientes_y_perfiles(entorno_api, esc, venta):
     _, h, _ = venta
     fijar(entorno_api, CORTE)
-    identificador = generar(entorno_api, h)["generados"][0]
+    generados = generar(entorno_api, h)["generados"]
+    identificador = generados[-1]
     urls = [f"/negocio/estados-cuenta/{identificador}",
             f"/negocio/clientes/{esc.cliente_a1.id_cliente}/estados-cuenta",
             f"/negocio/clientes/{esc.cliente_a1.id_cliente}/movimientos"]
@@ -259,7 +264,7 @@ def test_aislamiento_negocios_clientes_y_perfiles(entorno_api, esc, venta):
         assert entorno_api.http.get(url, headers=otro).json() == []
         assert entorno_api.http.get(url, headers=hc, params={"id_negocio": esc.negocio_b.id_negocio}).status_code == 404
         assert entorno_api.http.get(url, headers=hc, params={"id_negocio": esc.negocio_a.id_negocio}).status_code == 200
-    assert [e["id_estado_cuenta"] for e in entorno_api.http.get("/cliente/estados-cuenta", headers=hc).json()] == [identificador]
+    assert [e["id_estado_cuenta"] for e in entorno_api.http.get("/cliente/estados-cuenta", headers=hc).json()] == list(reversed(generados))
     assert entorno_api.http.get(f"/cliente/estados-cuenta/{identificador}", headers=hc,
                                 params={"id_negocio": esc.negocio_b.id_negocio}).status_code == 404
     hp = iniciar(entorno_api, esc.plataforma.email)
@@ -331,7 +336,7 @@ def test_fallo_auditoria_revierte_el_corte_y_vencidas(entorno_api, esc, venta, m
     assert entorno_api.sesion.scalar(select(func.count()).select_from(EstadoCuenta).where(
         EstadoCuenta.id_cliente == esc.cliente_a1.id_cliente)) == 0
     assert auditoria(entorno_api, accion="CORTE", id_negocio=esc.negocio_a.id_negocio) == []
-    assert len(generar(entorno_api, h)["generados"]) == 1
+    assert len(generar(entorno_api, h)["generados"]) == 2
 
 
 def test_unique_en_savepoint_conserva_los_otros_clientes(entorno_api, esc, monkeypatch):
@@ -352,11 +357,11 @@ def test_unique_en_savepoint_conserva_los_otros_clientes(entorno_api, esc, monke
     with monkeypatch.context() as parche:
         parche.setattr(s, "scalar", omitir_preconsulta)
         resumen = cortes.generar(s, CORTE_UTC, esc.negocio_a.id_negocio)
-        assert len(resumen["generados"]) == 1 and resumen["existentes"] == 1
+        assert len(resumen["generados"]) == 2 and resumen["existentes"] == 2
         s.commit()
     assert s.scalar(select(func.count()).select_from(EstadoCuenta).where(
-        EstadoCuenta.id_negocio == esc.negocio_a.id_negocio)) == 2
-    assert len(auditoria(entorno_api, accion="CORTE", id_negocio=esc.negocio_a.id_negocio)) == 2
+        EstadoCuenta.id_negocio == esc.negocio_a.id_negocio)) == 4
+    assert len(auditoria(entorno_api, accion="CORTE", id_negocio=esc.negocio_a.id_negocio)) == 4
     assert detalle(entorno_api, h, anterior)["id_cliente"] == esc.cliente_a2.id_cliente
     assert detalle(entorno_api, h, resumen["generados"][0])["id_cliente"] == esc.cliente_a1.id_cliente
 
@@ -378,42 +383,42 @@ def test_cli_transaccion_idempotencia_y_actor_nulo(entorno_api, esc, venta, cli_
     argumentos = ["corte", "--fecha-hora", "2026-10-30T23:59", "--id-negocio", str(esc.negocio_a.id_negocio)]
     assert cli.main(argumentos) == 0
     primero = json.loads(capsys.readouterr().out)
-    assert len(primero["generados"]) == 1
-    identificador = primero["generados"][0]
+    assert len(primero["generados"]) == 2
+    identificador = primero["generados"][-1]
     e = detalle(entorno_api, h, identificador)
     assert datetime.fromisoformat(e["fecha_corte"].replace("Z", "+00:00")) == CORTE_UTC
     assert cli.main(argumentos) == 0
-    assert json.loads(capsys.readouterr().out) == {"generados": [], "existentes": 1, "sin_deuda": 0}
+    assert json.loads(capsys.readouterr().out) == {"generados": [], "existentes": 2, "sin_deuda": 0}
     fijar(entorno_api, CORTE)
-    assert generar(entorno_api, h)["existentes"] == 1
+    assert generar(entorno_api, h)["existentes"] == 2
     eventos = auditoria(entorno_api, accion="CORTE", id_registro=identificador)
     assert len(eventos) == 1 and eventos[0].id_usuario is None
 
 
 def test_cli_zona_por_negocio_y_sin_fecha(entorno_api, esc, cli_pruebas, monkeypatch, capsys):
+    # La zona es la original al vender. Cambiarla después invalida el historial.
+    esc.negocio_b.zona_horaria = "UTC"
     crear_venta(entorno_api, esc, ficha=esc.multi_a)
     crear_venta(entorno_api, esc, ficha=esc.multi_b, negocio=esc.negocio_b, email=esc.admin_b.email)
-    esc.negocio_b.zona_horaria = "UTC"
-    entorno_api.sesion.commit()
     assert cli.main(["corte", "--fecha-hora", "2026-10-30T23:59"]) == 0
     assert len(json.loads(capsys.readouterr().out)["generados"]) >= 2
     estados = entorno_api.sesion.scalars(select(EstadoCuenta).where(
         EstadoCuenta.id_cliente.in_([esc.multi_a.id_cliente, esc.multi_b.id_cliente]))).all()
-    assert {e.id_negocio: (e.fecha_corte, e.fecha_generacion) for e in estados} == {
-        esc.negocio_a.id_negocio: (CORTE_UTC, CORTE_UTC),
-        esc.negocio_b.id_negocio: (CORTE.replace(tzinfo=timezone.utc), CORTE.replace(tzinfo=timezone.utc))}
+    assert {(e.id_negocio, e.fecha_corte, e.fecha_generacion) for e in estados} == {
+        (n.id_negocio, a_instante(datetime(2026, mes, 30, 23, 59), n.zona_horaria),
+         a_instante(CORTE, n.zona_horaria)) for n in (esc.negocio_a, esc.negocio_b) for mes in (9, 10)}
     monkeypatch.setattr(cli, "RelojSistema", lambda: RelojFijo(CORTE_UTC))
     assert cli.main(["corte"]) == 0
     assert json.loads(capsys.readouterr().out)["existentes"] >= 2
     assert entorno_api.sesion.scalar(select(func.count()).select_from(EstadoCuenta).where(
-        EstadoCuenta.id_cliente.in_([esc.multi_a.id_cliente, esc.multi_b.id_cliente]))) == 2
+        EstadoCuenta.id_cliente.in_([esc.multi_a.id_cliente, esc.multi_b.id_cliente]))) == 4
     hc = iniciar(entorno_api, "multi@correo.pe")
     listado = entorno_api.http.get("/cliente/estados-cuenta", headers=hc).json()
     assert {e["id_negocio"] for e in listado} == {esc.negocio_a.id_negocio, esc.negocio_b.id_negocio}
     for negocio in (esc.negocio_a, esc.negocio_b):
         filtrados = entorno_api.http.get("/cliente/estados-cuenta", headers=hc,
                                          params={"id_negocio": negocio.id_negocio}).json()
-        assert len(filtrados) == 1 and filtrados[0]["id_negocio"] == negocio.id_negocio
+        assert len(filtrados) == 2 and {e["id_negocio"] for e in filtrados} == {negocio.id_negocio}
         movimientos = entorno_api.http.get("/cliente/movimientos", headers=hc,
                                            params={"id_negocio": negocio.id_negocio}).json()
         assert movimientos and {m["id_negocio"] for m in movimientos} == {negocio.id_negocio}
@@ -456,15 +461,15 @@ def test_cortes_concurrentes_con_commits_reales(api_real, motor, monkeypatch):
     monkeypatch.setattr(cortes, "generar", sincronizar)
     respuestas = _en_paralelo(*(lambda: api_real.post("/negocio/cortes", headers=h) for _ in range(2)))
     assert all(r is not None and r.status_code == 200 for r in respuestas)
-    assert sorted(len(r.json()["generados"]) for r in respuestas) == [0, 1]
-    assert sum(r.json()["existentes"] for r in respuestas) == 1
+    assert sorted(len(r.json()["generados"]) for r in respuestas) == [0, 2]
+    assert sum(r.json()["existentes"] for r in respuestas) == 2
     with Session(motor) as s:
         assert s.scalar(select(func.count()).select_from(EstadoCuenta).where(
             EstadoCuenta.id_cliente == id_cliente, EstadoCuenta.fecha_corte == CORTE_UTC)) == 1
         assert s.scalar(select(func.count()).select_from(EstadoCuentaDetalle).where(
-            EstadoCuentaDetalle.id_cliente == id_cliente)) == 1
+            EstadoCuentaDetalle.id_cliente == id_cliente)) == 2
         assert s.scalar(select(func.count()).select_from(Auditoria).where(
-            Auditoria.id_negocio == id_negocio, Auditoria.accion == "CORTE")) == 1
+            Auditoria.id_negocio == id_negocio, Auditoria.accion == "CORTE")) == 2
 
 
 def test_mismo_vencimiento_se_ordena_por_fecha_de_compra(entorno_api, esc):
@@ -483,7 +488,7 @@ def test_mismo_vencimiento_se_ordena_por_fecha_de_compra(entorno_api, esc):
     assert tardia["fecha_pago_ciclo"] == temprana["fecha_pago_ciclo"] == "2026-10-05"
     fijar(entorno_api, CORTE)
     resumen = generar(entorno_api, h)
-    assert len(resumen["generados"]) == 1
+    assert len(resumen["generados"]) == 2
     filas = detalle(entorno_api, h, resumen["generados"][0])["detalles"]
     s = entorno_api.sesion
     s.expire_all()

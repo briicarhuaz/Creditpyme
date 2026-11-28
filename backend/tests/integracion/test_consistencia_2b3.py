@@ -5,11 +5,12 @@ La ejecución corresponde al coordinador, sobre creditpyme_pruebas.
 
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal as D
 from types import SimpleNamespace
 
 import pytest
+from fastapi import Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,7 @@ from app.db.modelos import (
     Cliente, CondicionCredito, EstadoCuenta, EstadoCuentaDetalle, Negocio,
     ObligacionPago, Pago, Venta,
 )
+from app.api.dependencias import obtener_reloj
 from app.servicios import ventas
 from app.servicios.reloj import RelojFijo
 from app.tiempo import a_instante
@@ -269,7 +271,8 @@ def _competir(monkeypatch, id_cliente, primera, segunda, observar):
 
 
 @pytest.mark.parametrize("primero", ["corte", "pago"])
-def test_corte_y_pago_con_ambos_ordenes(cuenta_real, motor, monkeypatch, primero):
+@pytest.mark.parametrize("desfase_pago", [0, 1])
+def test_corte_y_pago_con_ambos_ordenes(cuenta_real, motor, monkeypatch, primero, desfase_pago):
     c = cuenta_real
     creadas = []
     # La segunda obligación conserva deuda elegible si el pago confirma primero.
@@ -280,6 +283,13 @@ def test_corte_y_pago_con_ambos_ordenes(cuenta_real, motor, monkeypatch, primero
         _comprobar_real(motor, c)
     objetivo, restante = creadas
     _fijar(c.http, datetime(2026, 10, 30, 23, 59))
+    instante_corte = a_instante(datetime(2026, 10, 30, 23, 59))
+
+    def reloj_de_operacion(request: Request):
+        return RelojFijo(instante_corte + timedelta(microseconds=desfase_pago)
+                         if request.url.path.endswith("/pagos") else instante_corte)
+
+    monkeypatch.setitem(c.http.app.dependency_overrides, obtener_reloj, reloj_de_operacion)
     objetivo = _obligacion_venta(c.http, c.h, c.id_cliente, objetivo["id_venta"])
     assert D(objetivo["interes_moratorio"]) > 0
     tareas = {"corte": lambda: c.http.post("/negocio/cortes", headers=c.h),
@@ -290,13 +300,18 @@ def test_corte_y_pago_con_ambos_ordenes(cuenta_real, motor, monkeypatch, primero
     respuestas = {primero: r1, segundo: r2}
     assert respuestas["corte"].status_code == 200, respuestas["corte"].text
     assert respuestas["pago"].status_code == 201, respuestas["pago"].text
-    assert len(respuestas["corte"].json()["generados"]) == 1
+    assert len(respuestas["corte"].json()["generados"]) == 2
     final = _comprobar_real(motor, c)
-    assert len(final[0]) == 1
-    assert final[0][0].fecha_corte == a_instante(datetime(2026, 10, 30, 23, 59))
-    assert final[0][0].total_moratorio > 0
-    incluidos = {fila.id_obligacion for fila in final[1]}
-    assert incluidos == ({objetivo["id_obligacion"], restante["id_obligacion"]} if primero == "corte"
+    assert len(final[0]) == 2
+    octubre = next(e for e in final[0] if e.fecha_corte == instante_corte)
+    septiembre = next(e for e in final[0] if e.fecha_corte < instante_corte)
+    assert octubre.total_moratorio > 0
+    assert {fila.id_obligacion for fila in final[1] if fila.id_estado_cuenta == septiembre.id_estado_cuenta} == {
+        objetivo["id_obligacion"], restante["id_obligacion"]}
+    incluidos = {fila.id_obligacion for fila in final[1] if fila.id_estado_cuenta == octubre.id_estado_cuenta}
+    # Un pago posterior al corte se incluye en ambos órdenes de bloqueo. A igual
+    # instante, el orden transaccional determina la fotografía ya confirmada.
+    assert incluidos == ({objetivo["id_obligacion"], restante["id_obligacion"]} if primero == "corte" or desfase_pago
                          else {restante["id_obligacion"]})
     if primero == "corte":
         assert final == fotografia  # fotografía anterior al pago, todas las columnas
@@ -304,7 +319,7 @@ def test_corte_y_pago_con_ambos_ordenes(cuenta_real, motor, monkeypatch, primero
         assert fotografia == ((), ())
     r = c.http.post("/negocio/cortes", headers=c.h)
     assert r.status_code == 200, r.text
-    assert r.json()["generados"] == [] and r.json()["existentes"] == 1
+    assert r.json()["generados"] == [] and r.json()["existentes"] == 2
     assert _comprobar_real(motor, c) == final
 
 

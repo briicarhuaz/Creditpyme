@@ -1,42 +1,67 @@
 """Cortes idempotentes y fotografías inalterables de la deuda (HU-14 a HU-16)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.api.contexto import Contexto
-from app.api.errores import no_encontrado
-from app.db.modelos import Cliente, EstadoCuenta, EstadoCuentaDetalle, MovimientoCuenta, Negocio, ObligacionPago, Venta
+from app.api.errores import ErrorApi, no_encontrado
+from app.db.modelos import Cliente, CondicionCredito, EstadoCuenta, EstadoCuentaDetalle, MovimientoCuenta, Negocio, ObligacionPago, Venta
 from app.finanzas.fechas import determinar_ciclo, fecha_hora_corte
 from app.finanzas.redondeo import CERO, en_contexto_calculo, redondear_monto
 from app.tiempo import a_hora_local, a_instante
 
-from . import condiciones, pagos
+from . import pagos
 from .auditoria import denegar_con_auditoria, registrar
 
 RESTRICCION_CORTE = "uq_estado_cuenta_id_cliente_fecha_corte"
 
 
-def _ultimo_corte(local: datetime, condicion) -> datetime:
-    corte = fecha_hora_corte(local.year, local.month, condicion.dia_corte, condicion.hora_corte)
-    if corte > local:
-        anterior = local.replace(day=1) - timedelta(days=1)
-        corte = fecha_hora_corte(anterior.year, anterior.month, condicion.dia_corte, condicion.hora_corte)
-    return corte
+def _historia_incompleta(mensaje: str) -> None:
+    raise ErrorApi(409, "HISTORIA_CORTE_INCONSISTENTE", mensaje)
+
+
+def _ciclos(venta: Venta, condicion: CondicionCredito, zona: str, referencia: datetime):
+    """Calendario original de la operación, desde su primer corte asignado.
+
+    No depende de la condición vigente ni de sus fechas de registro: la venta
+    conserva explícitamente la versión, el instante de corte y el vencimiento.
+    Un cambio de zona incompatible con esos datos requiere revisión, no una
+    conversión retroactiva silenciosa.
+    """
+    primero = a_hora_local(venta.fecha_corte_ciclo, zona)
+    esperado = fecha_hora_corte(primero.year, primero.month, condicion.dia_corte, condicion.hora_corte)
+    ciclo = determinar_ciclo(primero, condicion.dia_corte, condicion.hora_corte, condicion.dia_pago)
+    if (primero != esperado or ciclo.fecha_pago != venta.fecha_pago_ciclo
+            or venta.fecha_hora_venta > venta.fecha_corte_ciclo):
+        _historia_incompleta("El calendario original de una venta es incompatible con su zona o condición.")
+    indice = primero.year * 12 + primero.month - 1
+    fin = a_hora_local(referencia, zona)
+    while indice <= fin.year * 12 + fin.month - 1:
+        anio, mes = divmod(indice, 12)
+        local = fecha_hora_corte(anio, mes + 1, condicion.dia_corte, condicion.hora_corte)
+        corte = a_instante(local, zona)
+        if corte > referencia:
+            break
+        fecha_pago = determinar_ciclo(local, condicion.dia_corte, condicion.hora_corte,
+                                      condicion.dia_pago).fecha_pago
+        yield corte, fecha_pago, condicion.moneda
+        indice += 1
 
 
 @en_contexto_calculo
 def generar(sesion: Session, instante_referencia_utc: datetime, id_negocio: int | None = None,
             id_usuario_actor: int | None = None, request: Request | None = None) -> dict:
-    """Genera solo el último corte vencido por cliente, en la transacción del llamador.
+    """Recupera los ciclos vencidos de cada calendario original de venta.
 
-    Sin obligaciones elegibles no se inserta un estado vacío: se cuenta como
-    ``sin_deuda``. No se reconstruyen todos los meses omitidos. Los importes
-    reflejan la deuda aún no pagada al ejecutar, liquidada a la fecha del corte.
-    El corte no carga mora en movimientos: T2 la registra al cobrarla.
+    Ventas y pagos se comparan con el instante completo del corte (UTC); la
+    mora se calcula a su fecha local con la tasa original. Los importes actuales
+    de mora y el estado PAGADA no sustituyen al historial de pagos. Cada ciclo
+    sin deuda se cuenta pero no genera una fotografía vacía. Los contadores
+    resumen ciclos, no clientes. Los estados existentes nunca se reescriben.
     """
     if instante_referencia_utc.tzinfo is None or instante_referencia_utc.utcoffset() is None:
         raise ValueError("se esperaba un instante con zona horaria")
@@ -46,7 +71,6 @@ def generar(sesion: Session, instante_referencia_utc: datetime, id_negocio: int 
     if id_negocio is not None:
         consulta = consulta.where(Negocio.id_negocio == id_negocio)
     for negocio in sesion.scalars(consulta):
-        local = a_hora_local(referencia, negocio.zona_horaria)
         fichas = sesion.scalars(select(Cliente).where(
             Cliente.id_negocio == negocio.id_negocio, Cliente.estado_cliente == "ACTIVO",
         ).order_by(Cliente.id_cliente)).all()
@@ -55,69 +79,91 @@ def generar(sesion: Session, instante_referencia_utc: datetime, id_negocio: int 
             sesion.refresh(ficha, with_for_update=True)
             if ficha.estado_cliente != "ACTIVO":
                 continue
-            cond = condiciones.vigente(sesion, ficha)
-            if cond is None:
-                continue
-            corte_local = _ultimo_corte(local, cond)
-            corte = a_instante(corte_local, negocio.zona_horaria)
-            fecha_pago = determinar_ciclo(corte_local, cond.dia_corte, cond.hora_corte, cond.dia_pago).fecha_pago
-            pendientes = sesion.scalars(select(ObligacionPago).join(
+            obligaciones = sesion.scalars(select(ObligacionPago).join(
                 Venta, ObligacionPago.id_venta == Venta.id_venta).where(
                     ObligacionPago.id_negocio == negocio.id_negocio,
-                    ObligacionPago.id_cliente == ficha.id_cliente, ObligacionPago.estado != "PAGADA",
+                    ObligacionPago.id_cliente == ficha.id_cliente, Venta.fecha_hora_venta <= referencia,
                 ).order_by(ObligacionPago.fecha_vencimiento, Venta.fecha_hora_venta,
                            ObligacionPago.numero_cuota, ObligacionPago.id_obligacion)
+                .options(joinedload(ObligacionPago.venta), joinedload(ObligacionPago.pago))
                 .execution_options(populate_existing=True)).all()
-            for obligacion in pendientes:
-                if obligacion.fecha_vencimiento < corte_local.date():
+            ciclos = {}
+            por_venta = {o.id_venta: o.venta for o in obligaciones}
+            for venta in por_venta.values():
+                cond = sesion.get(CondicionCredito, venta.id_condicion)
+                if cond is None:
+                    _historia_incompleta("Falta la condición original de una venta.")
+                for clave in _ciclos(venta, cond, negocio.zona_horaria, referencia):
+                    ciclos.setdefault(clave, set()).add(venta.id_venta)
+            hoy = a_hora_local(referencia, negocio.zona_horaria).date()
+            for obligacion in obligaciones:
+                if (obligacion.estado == "PAGADA") != (obligacion.pago is not None):
+                    _historia_incompleta("El estado de una obligación no coincide con su registro de pago.")
+                if obligacion.pago is not None and obligacion.pago.fecha_pago < obligacion.venta.fecha_hora_venta:
+                    _historia_incompleta("Un pago figura antes de la venta que cancela.")
+                if obligacion.pago is None and obligacion.fecha_vencimiento < hoy:
                     obligacion.estado = "VENCIDA"
-            existente = sesion.scalar(select(EstadoCuenta.id_estado_cuenta).where(
-                EstadoCuenta.id_cliente == ficha.id_cliente, EstadoCuenta.fecha_corte == corte))
-            if existente is not None:
-                resumen["existentes"] += 1
-                continue
-            elegibles = [o for o in pendientes if o.fecha_vencimiento <= fecha_pago]
-            if not elegibles:
-                resumen["sin_deuda"] += 1
-                continue
-            liquidaciones = [pagos._liquidar(sesion, o, corte_local.date()) for o in elegibles]
-            totales = {
-                "total_capital": redondear_monto(sum((l.capital for l in liquidaciones), CERO)),
-                "total_compensatorio": redondear_monto(sum((l.interes_compensatorio for l in liquidaciones), CERO)),
-                "total_moratorio": redondear_monto(sum((l.interes_moratorio for l in liquidaciones), CERO)),
-                "total_pagar": redondear_monto(sum((l.total_exigible for l in liquidaciones), CERO)),
-            }
-            try:
-                # La UNIQUE es la última barrera. Su fallo no revierte otros clientes.
-                with sesion.begin_nested():
-                    estado = EstadoCuenta(id_negocio=negocio.id_negocio, id_cliente=ficha.id_cliente,
-                                          fecha_corte=corte, fecha_pago=fecha_pago,
-                                          fecha_generacion=referencia, **totales)
-                    sesion.add(estado)
-                    sesion.flush()
-                    for orden, (obligacion, liquidacion) in enumerate(zip(elegibles, liquidaciones), 1):
-                        sesion.add(EstadoCuentaDetalle(
-                            id_negocio=negocio.id_negocio, id_cliente=ficha.id_cliente,
-                            id_estado_cuenta=estado.id_estado_cuenta, id_obligacion=obligacion.id_obligacion,
-                            orden=orden, fecha_vencimiento=obligacion.fecha_vencimiento,
-                            capital=liquidacion.capital, interes_compensatorio=liquidacion.interes_compensatorio,
-                            dias_mora=liquidacion.dias_mora, interes_moratorio=liquidacion.interes_moratorio,
-                            total=liquidacion.total_exigible,
-                        ))
-                    registrar(sesion, request, id_usuario_actor, "CORTE", "estado_cuenta", estado.id_estado_cuenta,
-                              negocio.id_negocio, {"id_cliente": ficha.id_cliente, "fecha_corte": corte,
-                                                   "fecha_pago": fecha_pago,
-                                                   "obligaciones": [o.id_obligacion for o in elegibles],
-                                                   "totales": totales})
-                    sesion.flush()
-            except IntegrityError as exc:
-                if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != RESTRICCION_CORTE:
-                    raise
-                resumen["existentes"] += 1
-            else:
-                resumen["generados"].append(estado.id_estado_cuenta)
+            # Orden cronológico para recuperar todos los ciclos omitidos.
+            for (corte, fecha_pago, moneda), ventas_ciclo in sorted(ciclos.items()):
+                existente = sesion.scalar(select(EstadoCuenta.id_estado_cuenta).where(
+                    EstadoCuenta.id_negocio == negocio.id_negocio,
+                    EstadoCuenta.id_cliente == ficha.id_cliente, EstadoCuenta.fecha_corte == corte,
+                    EstadoCuenta.fecha_pago == fecha_pago,
+                    (EstadoCuenta.moneda == moneda) | EstadoCuenta.moneda.is_(None)))
+                if existente is not None:
+                    resumen["existentes"] += 1
+                    continue
+                elegibles = [o for o in obligaciones if o.id_venta in ventas_ciclo
+                             and o.venta.fecha_hora_venta <= corte and o.fecha_vencimiento <= fecha_pago
+                             and (o.pago is None or o.pago.fecha_pago > corte)]
+                if not elegibles:
+                    resumen["sin_deuda"] += 1
+                    continue
+                corte_local = a_hora_local(corte, negocio.zona_horaria)
+                liquidaciones = [pagos._liquidar(sesion, o, corte_local.date()) for o in elegibles]
+                totales = {
+                    "total_capital": redondear_monto(sum((l.capital for l in liquidaciones), CERO)),
+                    "total_compensatorio": redondear_monto(sum((l.interes_compensatorio for l in liquidaciones), CERO)),
+                    "total_moratorio": redondear_monto(sum((l.interes_moratorio for l in liquidaciones), CERO)),
+                    "total_pagar": redondear_monto(sum((l.total_exigible for l in liquidaciones), CERO)),
+                }
+                _insertar(sesion, negocio, ficha, corte, fecha_pago, moneda, referencia,
+                          elegibles, liquidaciones, totales, resumen, id_usuario_actor, request)
     sesion.flush()
     return resumen
+
+
+def _insertar(sesion, negocio, ficha, corte, fecha_pago, moneda, referencia,
+              elegibles, liquidaciones, totales, resumen, id_usuario_actor, request):
+    try:
+        # La UNIQUE es la última barrera. Su fallo no revierte otros clientes.
+        with sesion.begin_nested():
+            estado = EstadoCuenta(id_negocio=negocio.id_negocio, id_cliente=ficha.id_cliente,
+                                  fecha_corte=corte, fecha_pago=fecha_pago, moneda=moneda,
+                                  fecha_generacion=referencia, **totales)
+            sesion.add(estado)
+            sesion.flush()
+            for orden, (obligacion, liquidacion) in enumerate(zip(elegibles, liquidaciones), 1):
+                sesion.add(EstadoCuentaDetalle(
+                    id_negocio=negocio.id_negocio, id_cliente=ficha.id_cliente,
+                    id_estado_cuenta=estado.id_estado_cuenta, id_obligacion=obligacion.id_obligacion,
+                    orden=orden, fecha_vencimiento=obligacion.fecha_vencimiento,
+                    capital=liquidacion.capital, interes_compensatorio=liquidacion.interes_compensatorio,
+                    dias_mora=liquidacion.dias_mora, interes_moratorio=liquidacion.interes_moratorio,
+                    total=liquidacion.total_exigible,
+                ))
+            registrar(sesion, request, id_usuario_actor, "CORTE", "estado_cuenta", estado.id_estado_cuenta,
+                      negocio.id_negocio, {"id_cliente": ficha.id_cliente, "fecha_corte": corte,
+                                          "fecha_pago": fecha_pago,
+                                          "obligaciones": [o.id_obligacion for o in elegibles],
+                                          "totales": totales})
+            sesion.flush()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != RESTRICCION_CORTE:
+            raise
+        resumen["existentes"] += 1
+    else:
+        resumen["generados"].append(estado.id_estado_cuenta)
 
 
 def historial(sesion: Session, ficha: Cliente) -> list[EstadoCuenta]:

@@ -87,3 +87,13 @@
 
 /* Importes sin corte de línea en tablas (auditoría visual frente al prototipo). */
 .nowrap { white-space:nowrap; }
+
+/* Selección del tipo de acceso (inicio de sesión). */
+.perfiles { margin-top:24px; }
+.perfiles button { padding:18px 14px; min-height:118px; color:var(--text); }
+.perfiles button svg { width:22px; height:22px; }
+.perfiles button b { font-size:14px; }
+.perfiles button:focus-visible { outline:2px solid var(--em-400); outline-offset:2px; }
+#cambiar-perfil svg { transform:rotate(180deg); }
+.producto-celda { display:flex; align-items:center; gap:10px; }
+.miniatura { width:40px; height:40px; border-radius:10px; object-fit:cover; background:var(--ink-3,#0f1f1a); flex-shrink:0; }

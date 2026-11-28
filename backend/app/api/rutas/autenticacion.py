@@ -20,7 +20,6 @@ from app.api.dependencias import SESION, contexto_actual, obtener_config
 from app.api.errores import ErrorApi
 from app.api.esquemas import (
     CuentaCliente,
-    CuentaRevision,
     EntradaCambioClave,
     EntradaLogin,
     NegocioResumen,
@@ -29,7 +28,7 @@ from app.api.esquemas import (
 )
 from app.servicios import cuentas
 from app.config import Configuracion
-from app.db.modelos import Auditoria, Cliente, Negocio, Usuario
+from app.db.modelos import Auditoria, Negocio, Usuario
 from app.seguridad import contrasenas
 from app.seguridad.tokens import emitir
 
@@ -97,6 +96,10 @@ def iniciar_sesion(datos: EntradaLogin, request: Request, sesion: Session = SESI
         # La contraseña era correcta: se informa que la cuenta no está habilitada.
         rechazar_acceso(sesion, request, id_usuario, email, exc.motivo,
                         ErrorApi(403, "CUENTA_DESHABILITADA", exc.mensaje))
+    if datos.perfil and datos.perfil != usuario.rol:
+        # Solo se informa tras una contraseña correcta: no revela qué correos existen ni su perfil a terceros.
+        rechazar_acceso(sesion, request, id_usuario, email, "PERFIL_INCORRECTO", ErrorApi(
+            403, "PERFIL_INCORRECTO", "Esta cuenta no corresponde al perfil seleccionado. Elige el perfil correcto."))
     limitador.registrar_exito(email)
     cuentas.rehash_si_vigente(sesion, usuario, hash_guardado, datos.password)
     _auditar(sesion, "LOGIN", request, id_usuario, contexto.id_negocio, {"rol": usuario.rol})
@@ -104,31 +107,6 @@ def iniciar_sesion(datos: EntradaLogin, request: Request, sesion: Session = SESI
     token, expira = emitir(id_usuario, usuario.rol, usuario.version_credenciales, config)
     return SalidaToken(access_token=token, expira_en=expira, rol=usuario.rol,
                        debe_cambiar_clave=usuario.debe_cambiar_clave)
-
-
-@router.get("/cuentas-revision", response_model=list[CuentaRevision],
-            summary="Accesos de revisión por perfil (solo correos) para el inicio de sesión")
-def cuentas_revision(sesion: Session = SESION, config: Configuracion = Depends(obtener_config)):
-    """Cuentas configuradas en ``CREDITPYME_CUENTAS_REVISION`` que existen, están activas y cuyo rol
-    coincide con el perfil anunciado. Nunca devuelve contraseñas: el ingreso exige la clave real.
-    Sin configuración devuelve una lista vacía y el inicio de sesión no muestra el bloque."""
-    salida = []
-    for perfil, email in config.cuentas_revision:
-        usuario = sesion.scalars(select(Usuario).where(func.lower(Usuario.email) == email)).one_or_none()
-        if usuario is None or usuario.estado != "ACTIVO" or usuario.rol != perfil.upper():
-            continue
-        if perfil == "negocio":
-            descripcion = sesion.scalar(select(Negocio.nombre_comercial).where(
-                Negocio.id_usuario_admin == usuario.id_usuario, Negocio.estado == "ACTIVO"))
-        elif perfil == "cliente":
-            descripcion = sesion.scalar(select(Cliente.nombres).where(
-                Cliente.id_usuario == usuario.id_usuario, Cliente.acceso_portal == "ACTIVO")
-                .order_by(Cliente.id_cliente).limit(1))
-        else:
-            descripcion = "Equipo CreditPyme"
-        if descripcion:
-            salida.append(CuentaRevision(perfil=perfil, email=usuario.email, descripcion=descripcion))
-    return salida
 
 
 @router.post("/cambiar-clave", response_model=SalidaToken, summary="Cambiar la contraseña propia",

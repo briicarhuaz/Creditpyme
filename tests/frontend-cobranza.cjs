@@ -19,8 +19,8 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
   const fmt = v => page.evaluate(v => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(v), v);
   const kpi = label => page.locator('.kpi').filter({ hasText: label }).locator('.kpi__value').innerText();
   const sinDesborde = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
-  const login = async (email) => {
-    await ir('index.html'); await campo('email').fill(email); await campo('password').fill(cfg.clave);
+  const login = async (email, perfil = 'NEGOCIO') => {
+    await ir('index.html'); await page.locator(`[data-perfil="${perfil}"]`).click(); await campo('email').fill(email); await campo('password').fill(cfg.clave);
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
     await page.waitForURL(/\/(negocio|cliente)\/(panel|portal)\.html/);
   };
@@ -139,7 +139,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await logout();
 
     // ---- Cliente: solo sus operaciones, sin acciones de cobro ----
-    await login(cfg.cliente); await esperar('Exigible hoy');
+    await login(cfg.cliente,'CLIENTE'); await esperar('Exigible hoy');
     await ir('cliente/obligaciones.html?estado=PAGADA');
     await page.locator('#tabla-obligaciones tr').filter({ hasText: 'Pagada' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Registrar pago' }).count(), 0);

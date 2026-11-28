@@ -42,7 +42,17 @@ CORREOS = {"plataforma": "plataforma@demo.creditpyme.test", "negocio": "bodega@d
            "cliente": "maria.quispe@demo.creditpyme.test"}
 
 
+def comprobar_entorno_local() -> None:
+    """Los datos ficticios nunca se cargan en producción ni en un servidor remoto (p. ej. Neon)."""
+    if os.environ.get("CREDITPYME_ENTORNO", "desarrollo") == "produccion":
+        raise SystemExit("sembrar_demo.py no se ejecuta con CREDITPYME_ENTORNO=produccion.")
+    host = make_url(url_base_datos()).host or ""
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        raise SystemExit(f"sembrar_demo.py solo trabaja con PostgreSQL local (host actual: {host or 'desconocido'}).")
+
+
 def preparar_base(recrear: bool) -> str:
+    comprobar_entorno_local()
     url = make_url(url_base_datos()).set(database=BASE)
     assert url.database == BASE
     admin = make_url(url_base_datos()).set(database="postgres", drivername="postgresql")

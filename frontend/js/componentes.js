@@ -99,3 +99,5 @@ document.addEventListener('keydown', e => {
   if (e.shiftKey && document.activeElement === list[0]) { e.preventDefault(); list.at(-1).focus(); }
   if (!e.shiftKey && document.activeElement === list.at(-1)) { e.preventDefault(); list[0].focus(); }
 });
+// Imagen registrada del producto (servida por la API) o la ilustración neutra si no tiene.
+export const imagenProducto = (p, clase = 'miniatura') => `<img class="${clase}" src="${p?.imagen_url ? esc(new URL(p.imagen_url, window.CREDITPYME_CONFIG.api).href) : url('assets/productos/sin-imagen.svg')}" alt="${esc(p?.descripcion || 'Producto')}" loading="lazy">`;

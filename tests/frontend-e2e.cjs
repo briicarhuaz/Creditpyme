@@ -20,8 +20,8 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
   // El estado se comprueba en la insignia de la fila: los filtros de la tabla también contienen «Inactivo» (opción oculta).
   const estadoFila = (tbody, texto, estado) => page.locator(tbody + ' tr').filter({ hasText: texto }).locator('.badge', { hasText: new RegExp('^' + estado + '$') }).waitFor({ state: 'visible' });
   const guardar = async () => { await page.locator('#editor').getByRole('button', { name: 'Guardar', exact: true }).click(); await page.locator('#editor').waitFor({ state: 'detached' }); };
-  const login = async (email, password, cambiar = false) => {
-    await ir('index.html'); await campo('email').fill(email); await campo('password').fill(password);
+  const login = async (email, password, cambiar = false, perfil = 'NEGOCIO') => {
+    await ir('index.html'); await page.locator(`[data-perfil="${perfil}"]`).click(); await campo('email').fill(email); await campo('password').fill(password);
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
     await page.waitForURL(cambiar ? '**/cambiar-clave.html' : /\/(plataforma|negocio|cliente)\/(panel|portal)\.html/);
     if (cambiar) { await campo('clave_actual').fill(password); await campo('clave_nueva').fill(personal); await campo('confirmacion').fill(personal); await page.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click(); await page.waitForURL(/\/(negocio|cliente)\/(panel|portal)\.html/); }
@@ -34,7 +34,22 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
   }, {p,opts});
   try {
     await ir('index.html'); await page.screenshot({animations:'disabled', path:evidencia('01-acceso-escritorio'), fullPage:true });
-    await login(cfg.plataforma,cfg.clave);
+    // Acceso real: elegir un perfil solo muestra el formulario, vacío; no hay cuentas ni claves precargadas.
+    assert.equal(await page.locator('#f-login').isVisible(),false);
+    assert.equal(await page.getByText(/demo|revisi[oó]n|3 cuentas/i).count(),0);
+    await page.locator('[data-perfil="PLATAFORMA"]').click();
+    assert.equal(await campo('email').inputValue(),''); assert.equal(await campo('password').inputValue(),'');
+    await campo('email').fill(cfg.plataforma); await campo('password').fill(cfg.clave);
+    await page.locator('#cambiar-perfil').click(); await page.locator('[data-perfil="CLIENTE"]').click();
+    assert.equal(await campo('email').inputValue(),''); assert.equal(await campo('password').inputValue(),'');
+    // Clave correcta con un perfil que no es el de la cuenta: sin sesión y con mensaje claro.
+    await campo('email').fill(cfg.plataforma); await campo('password').fill(cfg.clave);
+    await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+    await page.locator('#err-cuenta').getByText('no corresponde al perfil').waitFor();
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('creditpyme.sesion')),null);
+    // Recuperación: explica el procedimiento real (clave temporal asignada por un administrador).
+    await page.locator('#go-recover').click(); await page.getByText('clave temporal al negocio donde compras').waitFor(); await page.locator('#go-login').click();
+    await login(cfg.plataforma,cfg.clave,false,'PLATAFORMA'); await esperar('Últimas afiliaciones'); await esperar('Usuarios por perfil');
     await ir('plataforma/negocios.html'); await page.getByRole('button',{name:'Afiliar negocio',exact:true}).click();
     for(const [k,v] of Object.entries({nombre_comercial:negocio,ruc:cfg.ruc,rubro:'Bodega',representante:'Responsable de prueba',email:admin,password:temporal})) await campo(k).fill(v);
     await guardar(); await esperar(negocio);
@@ -51,6 +66,9 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await filaUsuario().getByRole('button',{name:'Reactivar',exact:true}).click();await guardar();
     await filaUsuario().getByRole('button',{name:'Restablecer clave',exact:true}).click();await campo('password').fill(temporal);await guardar();
     await logout(); await login(admin,temporal,true);
+    // Negocio recién creado: el panel calcula con PostgreSQL y muestra estados vacíos reales (sin cifras predeterminadas).
+    await page.locator('#k-cartera').getByText('0.00').waitFor(); await esperar('Aún no hay ventas registradas'); await esperar('Sin cuotas por vencer');
+    assert.equal(await page.locator('#k-clientes').innerText(),'0');
     await ir('negocio/clientes.html'); await page.getByRole('button',{name:'Registrar cliente',exact:true}).click();
     for(const [k,v] of Object.entries({nombres:'Cliente Integración '+cfg.token,documento_identidad:String(parseInt(cfg.token,16)).slice(0,8),telefono:'999555444',email:cliente})) await campo(k).fill(v);
     await guardar(); await esperar('Cliente Integración '+cfg.token);
@@ -122,7 +140,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await ir('negocio/cuenta-corriente.html?cliente='+idCliente); await page.locator('#tabla-movimientos tr').filter({hasText:'Pago'}).waitFor();
     await ir('negocio/estado-cuenta.html?cliente='+idCliente); await page.getByRole('button',{name:'Generar cortes vencidos',exact:true}).click(); await guardar();
     await page.locator('#aviso-pagina').getByText('Cortes procesados').waitFor();
-    await logout(); await login(cliente,temporal,true); await esperar('Hola, Cliente Integración');
+    await logout(); await login(cliente,temporal,true,'CLIENTE'); await esperar('Hola, Cliente Integración');
     await ir('cliente/obligaciones.html?estado=PAGADA'); await page.locator('#tabla-obligaciones tr').filter({hasText:'Pagada'}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Registrar pago'}).count(),0);
     await ir('cliente/cuotas.html?venta='+ventas[0].id_venta); await esperar('Condiciones originales de la operación');
@@ -130,7 +148,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await ir('negocio/clientes.html'); await page.waitForURL('**/cliente/portal.html');
     const old=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('creditpyme.sesion')).access_token);
     await logout(); assert.equal((await fetch(cfg.base+'/auth/yo',{headers:{Authorization:'Bearer '+old}})).status,401);
-    await page.setViewportSize({width:390,height:844}); await login(cliente,personal); await esperar('Hola, Cliente Integración');
+    await page.setViewportSize({width:390,height:844}); await login(cliente,personal,false,'CLIENTE'); await esperar('Hola, Cliente Integración');
     await page.locator('.nav-toggle').click(); await page.locator('#main-nav').getByRole('link',{name:'Mis ventas y cuotas',exact:true}).click();
     await page.getByRole('button',{name:'Ver cronograma',exact:true}).click(); await esperar('Condiciones originales de la operación');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);

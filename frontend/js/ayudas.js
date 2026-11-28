@@ -8,8 +8,6 @@ window.CP_AYUDAS = {
   "login-perfil": ["Tipo de acceso", "<em>Negocio</em>: administrador del establecimiento. <em>Cliente</em>: consulta de su cuenta de crédito. <em>Plataforma</em>: administración de CreditPyme. Solo puede ingresar con un perfil asignado a su correo."],
   "login-correo": ["Correo electrónico", "Correo registrado en CreditPyme. Es su identificador de acceso y debe corresponder al tipo de acceso elegido."],
   "login-clave": ["Contraseña", "Clave personal de acceso. Se distingue entre mayúsculas y minúsculas. Si la olvidó, use «¿Olvidaste tu contraseña?»."],
-  "login-recordar": ["Mantener la sesión", "Conserva la sesión abierta en este equipo hasta que se cierre manualmente. No lo marque en equipos compartidos."],
-  "rec-correo": ["Correo de recuperación", "Ingrese el correo con el que accede. Recibirá un enlace temporal para definir una nueva contraseña."],
 
   /* Negocio y usuarios (plataforma) */
   "neg-nombre": ["Nombre del negocio", "Nombre comercial del establecimiento afiliado. Obligatorio, hasta 100 caracteres."],

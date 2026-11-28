@@ -1,5 +1,5 @@
 import { api, sesion, url } from './api.js';
-import { $, esc, money, fecha, badge, btn, link, activar, cabecera, tabla, kpi, campo, aviso, mensaje, editar } from './componentes.js';
+import { $, esc, money, fecha, badge, btn, link, activar, cabecera, tabla, kpi, campo, aviso, mensaje, editar, imagenProducto } from './componentes.js';
 import { resumenCliente } from './finanzas.js';
 
 function detalleVenta(v) {
@@ -18,7 +18,7 @@ export async function venta(main,me) {
   const serial=()=>JSON.stringify(cuerpo());
   function invalidar() { generacion++;vista=null;confirmar.disabled=true;$('#cronograma-previo').innerHTML='';$('#resumen-venta').innerHTML='<p class="subtle mt-16">Los datos cambiaron. Calcula nuevamente antes de confirmar.</p>';if(pendiente&&JSON.stringify(pendiente.body)!==serial()){clave=null;pendiente=null;sessionStorage.removeItem(keyStorage);} }
   function pintarItems() {
-    $('#items-venta').innerHTML=tabla(['Producto','Precio crédito','Cantidad','Acción'],items.map((r,i)=>{const p=productos.find(p=>p.id_producto===Number(r.id_producto));return [esc(p?.descripcion||'Producto no disponible'),esc(p?.precio_credito||'—'),`<input class="input" aria-label="Cantidad de ${esc(p?.descripcion||'producto')}" type="number" min="0.01" step="0.01" max="99999999.99" required value="${esc(r.cantidad)}" data-cantidad="${i}">`,btn('Quitar','quitar',i)];}),'tabla-items');activar();
+    $('#items-venta').innerHTML=tabla(['Producto','Precio crédito','Cantidad','Acción'],items.map((r,i)=>{const p=productos.find(p=>p.id_producto===Number(r.id_producto));return [`<div class="producto-celda">${imagenProducto(p)}<span>${esc(p?.descripcion||'Producto no disponible')}</span></div>`,esc(p?.precio_credito||'—'),`<input class="input" aria-label="Cantidad de ${esc(p?.descripcion||'producto')}" type="number" min="0.01" step="0.01" max="99999999.99" required value="${esc(r.cantidad)}" data-cantidad="${i}">`,btn('Quitar','quitar',i)];}),'tabla-items');activar();
   }
   async function credito() {
     const id=form.elements.id_cliente.value, numero=++generacion; invalidar();

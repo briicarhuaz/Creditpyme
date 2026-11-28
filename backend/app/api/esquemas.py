@@ -47,6 +47,9 @@ class EsquemaCambios(Esquema):
 class EntradaLogin(Esquema):
     email: str = Field(min_length=3, max_length=120, examples=["admin@santarosa.pe"])
     password: str = Field(min_length=1, max_length=128)
+    # Perfil elegido en la pantalla de acceso. Si se envía, debe coincidir con el rol real de la cuenta:
+    # el servidor lo comprueba después de validar la contraseña y no emite token si no coincide.
+    perfil: Literal["PLATAFORMA", "NEGOCIO", "CLIENTE"] | None = None
 
 
 class SalidaToken(Esquema):
@@ -230,12 +233,6 @@ class CuentaCliente(Esquema):
     id_negocio: int
     negocio: str
     nombres: str
-
-
-class CuentaRevision(Esquema):
-    perfil: Literal["negocio", "cliente", "plataforma"]
-    email: str
-    descripcion: str
 
 
 class SalidaYo(Esquema):

@@ -7,7 +7,6 @@ prioridad sobre el archivo.
 """
 
 import os
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -65,7 +64,6 @@ def normalizar_url(url: str) -> str:
 
 
 ENTORNOS = ("desarrollo", "pruebas", "produccion")
-PERFILES_REVISION = ("negocio", "cliente", "plataforma")   # orden del prototipo aprobado
 MEDIOS = ("disco", "bd")
 LONGITUD_MINIMA_SECRETO = 32
 
@@ -105,23 +103,6 @@ def validar_origen_cors(origen: str) -> None:
         raise RuntimeError("CREDITPYME_CORS_ORIGENES solo admite orígenes http(s) explícitos, sin rutas ni comodines")
 
 
-def leer_cuentas_revision(texto: str) -> tuple[tuple[str, str], ...]:
-    """``negocio=correo,cliente=correo,plataforma=correo`` → pares (perfil, correo) en el orden del prototipo.
-
-    Solo se publican correos (nunca contraseñas): el acceso sigue exigiendo la clave real.
-    """
-    pares: dict[str, str] = {}
-    for parte in (p.strip() for p in texto.split(",") if p.strip()):
-        perfil, _, correo = parte.partition("=")
-        perfil, correo = perfil.strip().lower(), correo.strip().lower()
-        if perfil not in PERFILES_REVISION or perfil in pares:
-            raise RuntimeError("CREDITPYME_CUENTAS_REVISION admite una cuenta por perfil: negocio, cliente, plataforma")
-        if len(correo) > 120 or not re.fullmatch(r"[^@\s,=]+@[^@\s,=]+\.[^@\s,=]+", correo):
-            raise RuntimeError("CREDITPYME_CUENTAS_REVISION contiene un correo no válido")
-        pares[perfil] = correo
-    return tuple((p, pares[p]) for p in PERFILES_REVISION if p in pares)
-
-
 @dataclass(frozen=True)
 class Configuracion:
     """Ajustes de la API. Ningún secreto tiene valor por defecto."""
@@ -148,8 +129,6 @@ class Configuracion:
     # cambio de contraseña obligatorio. Después conviene retirar ambas variables.
     admin_email: str | None = None
     admin_clave_inicial: str | None = field(default=None, repr=False)
-    # Accesos de revisión del inicio de sesión (prototipo aprobado): solo correos, opcional.
-    cuentas_revision: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if self.entorno not in ENTORNOS:
@@ -198,5 +177,4 @@ class Configuracion:
             medios=os.environ.get("CREDITPYME_MEDIOS") or None,
             admin_email=os.environ.get("CREDITPYME_ADMIN_EMAIL") or None,
             admin_clave_inicial=os.environ.get("CREDITPYME_ADMIN_CLAVE_INICIAL") or None,
-            cuentas_revision=leer_cuentas_revision(os.environ.get("CREDITPYME_CUENTAS_REVISION", "")),
         )

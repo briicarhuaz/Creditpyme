@@ -40,5 +40,3 @@ services:
         sync: false
       - key: CREDITPYME_ADMIN_CLAVE_INICIAL   # clave temporal: se exige cambiarla al ingresar
         sync: false
-      - key: CREDITPYME_CUENTAS_REVISION      # opcional: negocio=correo,cliente=correo,plataforma=correo (sin claves)
-        sync: false

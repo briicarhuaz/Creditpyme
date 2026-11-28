@@ -1,26 +1,24 @@
-"""Auditoría visual frente al prototipo aprobado (Hito 2):
+"""Acceso por perfil y resumen de cartera (Hito 2):
 
-- Accesos de revisión del inicio de sesión: solo correos configurados, activos y con el rol anunciado;
-  nunca contraseñas. El ingreso sigue exigiendo la clave real.
+- Inicio de sesión por perfil: el perfil elegido se contrasta con el rol real después de validar la
+  contraseña; no se publican cuentas de demostración.
 - Resumen de cartera del negocio (pantalla de inicio): mismas reglas que el crédito utilizado y la
   liquidación a la fecha local, aislado por negocio.
 """
 
-import dataclasses
 from datetime import timedelta
 from decimal import Decimal as D
 
 import pytest
 from sqlalchemy import select
 
-from app.config import leer_cuentas_revision
 from app.db.modelos import ObligacionPago
 from app.servicios.reloj import RelojFijo
 from app.tiempo import a_instante
 
 from ..casos_hito1 import CASOS_CUOTAS
 from .api_datos import CLAVE, poblar
-from .api_util import iniciar
+from .api_util import auditoria, iniciar, ultimo_id_auditoria
 from .test_pagos import crear_venta
 
 pytestmark = pytest.mark.integracion
@@ -31,50 +29,44 @@ def esc(entorno_api):
     return poblar(entorno_api.sesion)
 
 
-def configurar(entorno_api, texto):
-    entorno_api.app.state.config = dataclasses.replace(entorno_api.config,
-                                                       cuentas_revision=leer_cuentas_revision(texto))
+def login(entorno_api, email, perfil, clave=CLAVE):
+    return entorno_api.http.post("/auth/login", json={"email": email, "password": clave, "perfil": perfil})
 
 
-# ---------------- Accesos de revisión ----------------
+# ---------------- Acceso por perfil ----------------
 
-def test_sin_configuracion_no_hay_accesos_de_revision(entorno_api, esc):
-    r = entorno_api.http.get("/auth/cuentas-revision")
-    assert r.status_code == 200 and r.json() == []
-
-
-def test_accesos_de_revision_en_orden_del_prototipo_y_sin_claves(entorno_api, esc):
-    configurar(entorno_api, "plataforma=soporte@creditpyme.pe, cliente=CLIENTE1@correo.pe,negocio=admin@santarosa.pe")
-    r = entorno_api.http.get("/auth/cuentas-revision")
-    assert r.status_code == 200
-    assert r.json() == [
-        {"perfil": "negocio", "email": "admin@santarosa.pe", "descripcion": "Bodega Santa Rosa"},
-        {"perfil": "cliente", "email": "cliente1@correo.pe", "descripcion": "Rosa Quispe"},
-        {"perfil": "plataforma", "email": "soporte@creditpyme.pe", "descripcion": "Equipo CreditPyme"},
-    ]
-    assert CLAVE not in r.text and "argon2" not in r.text.lower()
-    # El acceso sigue siendo real: el correo publicado no basta.
-    assert entorno_api.http.post("/auth/login", json={"email": "admin@santarosa.pe", "password": "x" * 12}).status_code == 401
-    assert entorno_api.http.post("/auth/login", json={"email": "admin@santarosa.pe", "password": CLAVE}).status_code == 200
+def test_no_se_publican_cuentas_de_demostracion(entorno_api, esc):
+    assert entorno_api.http.get("/auth/cuentas-revision").status_code == 404
 
 
-@pytest.mark.parametrize("texto", [
-    "negocio=soporte@creditpyme.pe",           # el rol real no coincide con el perfil anunciado
-    "negocio=inactivo@santarosa.pe",           # cuenta INACTIVA
-    "negocio=admin@cerrado.pe",                # su único negocio está dado de baja
-    "cliente=cliente.sinportal@correo.pe",     # acceso al portal retirado
-    "cliente=no.existe@correo.pe",             # cuenta inexistente
-])
-def test_cuentas_no_habilitadas_no_se_anuncian(entorno_api, esc, texto):
-    configurar(entorno_api, texto)
-    assert entorno_api.http.get("/auth/cuentas-revision").json() == []
+@pytest.mark.parametrize("email,perfil", [("soporte@creditpyme.pe", "PLATAFORMA"), ("admin@santarosa.pe", "NEGOCIO"),
+                                          ("cliente1@correo.pe", "CLIENTE")])
+def test_perfil_correcto_inicia_sesion(entorno_api, esc, email, perfil):
+    r = login(entorno_api, email, perfil)
+    assert r.status_code == 200, r.text
+    assert r.json()["rol"] == perfil
 
 
-@pytest.mark.parametrize("texto", ["admin=a@b.pe", "negocio=a@b.pe,negocio=c@d.pe", "negocio=sin-arroba",
-                                   "cliente=a@b.pe=x"])
-def test_configuracion_invalida_se_rechaza(texto):
-    with pytest.raises(RuntimeError):
-        leer_cuentas_revision(texto)
+@pytest.mark.parametrize("email,perfil", [("soporte@creditpyme.pe", "NEGOCIO"), ("admin@santarosa.pe", "CLIENTE"),
+                                          ("cliente1@correo.pe", "PLATAFORMA")])
+def test_perfil_distinto_no_emite_token_y_se_audita(entorno_api, esc, email, perfil):
+    marca = ultimo_id_auditoria(entorno_api)
+    r = login(entorno_api, email, perfil)
+    assert r.status_code == 403 and r.json()["error"]["codigo"] == "PERFIL_INCORRECTO"
+    assert "access_token" not in r.text
+    fallos = [a for a in auditoria(entorno_api, accion="LOGIN_FALLIDO") if a.id_auditoria > marca]
+    assert [a.detalle["motivo"] for a in fallos] == ["PERFIL_INCORRECTO"]
+
+
+def test_perfil_con_clave_incorrecta_responde_igual_que_cualquier_error(entorno_api, esc):
+    # No revela el perfil de un correo ajeno: sin contraseña correcta, siempre 401 con el mismo mensaje.
+    a = login(entorno_api, "admin@santarosa.pe", "CLIENTE", clave="Incorrecta-2026")
+    b = login(entorno_api, "no.existe@correo.pe", "CLIENTE", clave="Incorrecta-2026")
+    assert a.status_code == b.status_code == 401 and a.json() == b.json()
+
+
+def test_perfil_no_valido_se_rechaza(entorno_api, esc):
+    assert login(entorno_api, "admin@santarosa.pe", "ADMIN").status_code == 422
 
 
 # ---------------- Resumen de cartera ----------------

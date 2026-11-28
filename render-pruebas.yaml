@@ -1,0 +1,37 @@
+# Configuración exclusiva del entorno aislado de Hito 2.
+# El servicio se creó de forma independiente; este archivo no administra recursos anteriores.
+# No aplicar render.yaml sobre servicios existentes para reproducir estas pruebas.
+services:
+  - type: web
+    name: creditpyme-hito2-pruebas
+    runtime: python
+    plan: free
+    region: virginia
+    repo: https://github.com/briicarhuaz/Creditpyme.git
+    branch: hito2-auditoria-continuacion
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && python -m alembic upgrade head && exec python -m uvicorn app.main:crear_app --factory --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /salud
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      # En la cadena observada: el último valor es interno y el penúltimo es de Cloudflare.
+      # Validar de nuevo con cabeceras falsificadas si cambia la infraestructura del proveedor.
+      - key: CREDITPYME_SALTOS_PROXY
+        value: "3"
+      - key: CREDITPYME_ENTORNO
+        value: produccion
+      - key: CREDITPYME_MEDIOS
+        value: bd
+      - key: CREDITPYME_JWT_SECRETO
+        sync: false
+      - key: CREDITPYME_JWT_MINUTOS
+        value: "30"
+      - key: CREDITPYME_CORTES_INTERVALO_SEGUNDOS
+        value: "900"
+      - key: DATABASE_URL
+        sync: false
+# Solo en una base nueva sin administrador: agregar temporalmente en el panel
+# CREDITPYME_ADMIN_EMAIL y CREDITPYME_ADMIN_CLAVE_INICIAL, cambiar la contraseña al
+# primer ingreso y retirar ambas variables antes de volver a desplegar.

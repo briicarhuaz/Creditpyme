@@ -57,11 +57,16 @@ def test_respaldo_verifica_restauracion_aplica_retencion_y_restaura(motor, tmp_p
         os.utime(f, (hace_30_dias, hace_30_dias))
     destino = "creditpyme_restaurada_" + token
     try:
-        r = _ps("respaldo.ps1", "-BaseDatos", "creditpyme_pruebas", "-Destino", str(tmp_path), "-RetencionDias", "14")
+        registro = tmp_path / "respaldo.log"
+        r = _ps("respaldo.ps1", "-BaseDatos", "creditpyme_pruebas", "-Destino", str(tmp_path), "-RetencionDias", "14",
+                "-Registro", str(registro))
         assert r.returncode == 0, r.stdout + r.stderr
         res = json.loads(r.stdout.strip().splitlines()[-1])
         assert res["verificacion"].startswith("ok (14 tablas")
         assert res["eliminados"] == 1 and not viejo.exists() and ajeno.exists()
+        assert " OK {" in registro.read_text(encoding="utf-8-sig")
+        r = _ps("respaldo.ps1", "-BaseDatos", "no_existe_" + token, "-Destino", str(tmp_path), "-Registro", str(registro))
+        assert r.returncode != 0 and " ERROR " in registro.read_text(encoding="utf-8-sig")
         archivo = Path(res["archivo"])
         assert archivo.exists() and Path(str(archivo) + ".sha256").read_text().startswith(res["sha256"])
 

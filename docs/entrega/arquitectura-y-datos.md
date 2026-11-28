@@ -44,7 +44,7 @@ Diagramas: [`../arquitectura/diag-arquitectura.png`](../arquitectura/diag-arquit
   | Versión | Contenido |
   |---|---|
   | 0001 | Esquema inicial completo (tablas, claves, restricciones y auditoría de solo inserción) — fase 2A |
-  | 0002 | Gestión administrativa — fase 2B-2 |
+  | 0002 | Gestión administrativa (fase 2B-2): clave temporal, portal e invitaciones, versiones inmutables de condición |
   | 0003 | Idempotencia de las ventas al crédito |
   | 0004 | Estados de cuenta y detalles inalterables — fase 2B-3 |
   | 0005 | Estados por calendario original, sin reescribir fotografías anteriores (UNIQUE con moneda) |

@@ -2,7 +2,15 @@
 
 ## 1. Estructura del informe final (Word)
 
-El enunciado pide el informe en Word de la primera parte, con las correcciones si el profesor las observó, y su anexo. **No se modifica el original del Hito 1**: se trabaja sobre una copia, por ejemplo `CreditPyme_Informe_Final.docx`.
+El enunciado pide el informe en Word de la primera parte, con las correcciones si el profesor las observó, y su anexo. **No se modifica el original del Hito 1**: se trabaja sobre una copia.
+
+**Estado (28/11/2026):** en la carpeta local del trabajo final (fuera del repositorio) existen:
+- `CreditPyme_Informe_Final_Hito2.docx` y su `.pdf`: copia corregida con la §6.2 de acceso (clave temporal administrativa, sin recuperación por correo), la nueva sección 10 «Sistema de información» (10.1–10.8, con tablas y tres figuras) y el índice actualizado.
+- `CreditPyme_Anexos_Tecnicos_Hito2.docx`: anexos A–H generados desde `docs/entrega` y las evidencias.
+
+**Pendiente del equipo:**
+- Añadir la fila de la sección 10 en la tabla de responsables (§6.0.1) y actualizar la sección 9 (uso de IA en el Hito 2).
+- Revisar la redacción final.
 
 | # | Sección | Acción sobre la copia | Insumo |
 |---|---|---|---|

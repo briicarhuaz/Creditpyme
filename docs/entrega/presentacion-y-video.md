@@ -30,31 +30,9 @@ Capturas recomendadas (de `tests/evidencias/`):
 | `3a-3b/` | 02 negocios, 03 catálogo, 04 venta validada, 05 cronograma, 05b pago de cuota, 06 cliente móvil |
 | `3c-3d/` | 09 obligaciones con mora, 10 detalle del pago, 11 cuenta corriente, 12 estado de cuenta, 13 vista de impresión, 16 estado con mora, 14 y 15 cliente móvil |
 
-## Guion del video: máximo 20 minutos
+## Guion del video
 
-Preparación:
-- Base de demostración con datos ficticios, creada desde la propia interfaz o con una copia restaurada (`restaurar.ps1`). **No usar** `creditpyme_pruebas`, que las pruebas vacían.
-- Servidor en `http://127.0.0.1:8000/app/` (o la URL desplegada).
-- Resolución 1440×900.
-- Ensayar una vez. Cada integrante narra la parte que desarrolló: el enunciado advierte que se evalúa el dominio individual.
-
-| Minuto | Escena | Qué mostrar | Qué decir |
-|---|---|---|---|
-| 0:00–1:30 | Presentación | Portada, problema y perfiles | Objetivo y alcance |
-| 1:30–3:00 | Plataforma | Login, afiliar negocio con su administrador, usuarios | Alta y baja de tiendas (punto 1 del enunciado) |
-| 3:00–4:00 | Seguridad | Cambio de clave temporal, permisos, logout | Argon2id, perfiles, auditoría |
-| 4:00–6:00 | Negocio: clientes y condiciones | Registrar cliente; condición TEA o TNA con capitalización, moneda, límite, plazo, corte y pago; ayuda «?» | Punto 3; ayuda por campo |
-| 6:00–7:00 | Catálogo | Producto con imagen, precios y modalidad | Punto 2 |
-| 7:00–9:30 | Venta en cuotas | Simulación, rechazo por exceso de límite, confirmación y cronograma | Punto 4: gracia capitalizada y método francés; comparar con el caso TEA-01 |
-| 9:30–10:30 | Venta a pago único | Venta antes y después del corte | Punto 5: compras posteriores al corte pasan al mes siguiente |
-| 10:30–13:00 | Cobranza y mora | Obligación vencida con días y mora, intento de pago parcial rechazado, pago completo con vuelto e imputación | Punto 5 y Anexo A: prelación mora → interés → capital |
-| 13:00–14:00 | Cuenta corriente | Cargos, abonos, saldo y CSV | Trazabilidad |
-| 14:00–15:30 | Corte y estado de cuenta | «Generar cortes vencidos», detalle con compras ordenadas y mora como ítem, imprimir o guardar PDF | Punto 6; tarea automática de cortes |
-| 15:30–17:00 | Portal del cliente | Login del cliente, resumen, obligaciones, estados, vista móvil | Solo sus datos (aislamiento) |
-| 17:00–18:30 | Calidad | Terminal con `pytest` (resumen), carpeta de evidencias, respaldo verificado | 725 pruebas, RNF-05 y RNF-07 |
-| 18:30–20:00 | Cierre | Arquitectura, herramientas, alojamiento y trabajo futuro | Conclusiones |
-
-Si el tiempo se excede, recortar las escenas de 3:00 y 13:00. No recortar las escenas de los puntos 4, 5 y 6 del enunciado.
+El guion detallado, con la base de demostración `creditpyme_demo` (datos ficticios con mora real al día de la grabación), las cuentas y las escenas minuto a minuto, está en [`guion-video.md`](guion-video.md).
 
 ## Fechas de referencia para la demostración de mora
 

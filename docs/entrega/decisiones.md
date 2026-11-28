@@ -2,7 +2,7 @@
 
 Cada punto distingue la **fuente**, el **estado actual** y las **alternativas**, con una recomendación. Ninguna alternativa se ha aplicado sin autorización del equipo.
 
-## 1. Recuperación de contraseña
+## 1. Recuperación de contraseña — **Decidido (28/11/2026): alternativa A**
 
 - **Fuente.** El enunciado exige acceso con login y contraseña, pero no exige recuperación por correo. El informe del Hito 1 (§6.2, pantalla de acceso) la diseñó con «correo de recuperación» y «la recuperación envía un enlace temporal».
 - **Estado actual.** El administrador asigna una **clave temporal**: el negocio para sus clientes y la plataforma para las demás cuentas. Al ingresar, el sistema obliga a cambiarla. La operación revoca las sesiones anteriores y queda auditada (`CAMBIO_CLAVE`, `MODIFICACION`).
@@ -26,7 +26,7 @@ Cada punto distingue la **fuente**, el **estado actual** y las **alternativas**,
 - **Interpretación.** «Inscribirse» se lee como *estar inscrito*, es decir, tener una cuenta con login y contraseña para acceder. El autorregistro de clientes contradiría el control del crédito: es el negocio quien decide a quién otorgarlo, como se diseñó en el Hito 1.
 - **Recomendación.** Mantener el diseño y explicarlo en la presentación. Si el profesor espera autorregistro, la alternativa sería un registro de cliente **sin crédito** hasta que un negocio lo vincule (el flujo de invitaciones ya existe).
 
-## 3. Costo o rendimiento efectivo del instrumento (rúbrica ABET)
+## 3. Costo o rendimiento efectivo del instrumento (rúbrica ABET) — procedimiento completo en `tcea.md`
 
 - **Fuente.** La rúbrica pide «determinar el costo o rendimiento efectivo del instrumento financiero» e «indicadores de rentabilidad». El Hito 1 no definió un indicador adicional.
 - **Análisis.** La Res. SBS 8181-2012 define la TCEA como la tasa que iguala el valor actual de las cuotas con el monto efectivamente recibido, incluyendo comisiones y gastos. CreditPyme **no cobra comisiones, seguros ni gastos**, y la gracia se capitaliza a la misma tasa. Por tanto, la TCEA de cada operación es igual a su TEA, con diferencias solo por redondeo.
@@ -43,7 +43,10 @@ Cada punto distingue la **fuente**, el **estado actual** y las **alternativas**,
   - **C. Calcular la TIR de cada operación en el motor.** Es un cálculo nuevo que exige añadir la fórmula al marco conceptual y nuevas pruebas.
 - **Recomendación: A.** B es opcional si el equipo quiere verlo en pantalla. C no se recomienda porque no aporta información distinta y agrega riesgo. Conviene confirmar con el profesor si espera otro indicador.
 
-## 4. Respaldo diario (RNF-07)
+## 4. Respaldo diario (RNF-07) — **Activado en desarrollo (28/11/2026)**
+
+Tarea «CreditPyme - respaldo diario» del Programador de tareas: diaria a las 12:30 (o al estar disponible el equipo), cuenta del usuario sin contraseña almacenada ni privilegios elevados, una sola instancia, límite de 30 min. Registro en `respaldos/respaldo.log` (OK, ERROR u OMITIDO). Primera ejecución verificada (14 tablas iguales). Lo que sigue documenta el diseño.
+
 
 - **Estado.** Implementado y probado en `database/scripts/respaldo.ps1` y `restaurar.ps1`:
   - pg_dump en formato personalizado con SHA-256.
@@ -59,7 +62,10 @@ Cada punto distingue la **fuente**, el **estado actual** y las **alternativas**,
 
   En un despliegue, el equivalente es el respaldo automático del servicio de PostgreSQL gestionado, o el mismo script con `cron`.
 
-## 5. Cortes automáticos
+## 5. Cortes automáticos — **Activado en desarrollo (28/11/2026)**
+
+`CREDITPYME_CORTES_INTERVALO_SEGUNDOS=900` en el `.env` local (excluido de Git; copia previa del `.env` guardada fuera del repositorio), un solo proceso de uvicorn, ejecución visible en el log al iniciar. La base de desarrollo aún no tiene operaciones, por lo que las ejecuciones informan 0 estados; recuperación y ausencia de duplicados están probadas en `creditpyme_pruebas`.
+
 
 - **Estado.** Implementado y desactivado por defecto (`CREDITPYME_CORTES_INTERVALO_SEGUNDOS=0`).
 - **Validado:**
@@ -70,7 +76,7 @@ Cada punto distingue la **fuente**, el **estado actual** y las **alternativas**,
   - Impacto medido: consultas durante una recuperación de seis meses con un máximo de 70 ms; peor espera de un pago del mismo negocio, 585 ms.
 - **Recomendación.** En desarrollo y en la demostración, con un solo proceso de uvicorn, añadir `CREDITPYME_CORTES_INTERVALO_SEGUNDOS=900` al `.env` y reiniciar la API. Con varios procesos: activarlo en uno solo, o desactivarlo y programar `python -m app.cli corte`.
 
-## 6. Alojamiento HTTPS (RNF-02 y presentación)
+## 6. Alojamiento HTTPS (RNF-02 y presentación) — análisis detallado en `alojamiento.md`
 
 - **Estado.** No hay despliegue público. La aplicación ya está preparada:
   - Un solo origen sirve la API y `/app/`.

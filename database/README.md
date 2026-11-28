@@ -112,6 +112,12 @@ Todas las tablas transaccionales (`venta`, `detalle_venta`, `obligacion_pago`, `
 - `scripts/restaurar.ps1 -Archivo <dump> -BaseDestino <nueva>`: comprueba el SHA-256 y restaura solo en una base que no exista.
 - Prueba automatizada: `backend/tests/integracion/test_respaldos.py`. La programación diaria (Programador de tareas o `cron`) no se instala sin autorización; comando propuesto en `docs/entrega/decisiones.md`.
 
+## Base de demostración (video)
+
+- `scripts/sembrar_demo.py [--recrear]`: crea y llena **solo** `creditpyme_demo` con datos ficticios registrados por la API con fechas pasadas (casos TEA-01, TN-01 y TEA-02 del Hito 1, pagos y mora real al día de uso). La contraseña de las cuentas de demostración se toma de `CREDITPYME_DEMO_CLAVE`; no se guarda en Git.
+- `scripts/iniciar_demo.ps1`: API sobre `creditpyme_demo` en el puerto 8001, con la tarea de cortes activa, sin modificar `.env`.
+- Guion: `docs/entrega/guion-video.md`.
+
 ## Pendiente para fases siguientes
 
 Invariantes que dependen de varias filas o de un flujo completo. Se garantizarán en la capa de servicios de la Fase 2B, dentro de una transacción, con pruebas de integración; no se resolvieron con restricciones de una sola fila porque no bastan (auditoría A3, A7):

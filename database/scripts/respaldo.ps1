@@ -11,6 +11,7 @@
      la base temporal (siempre, aunque falle).
   4. Retención: borra en -Destino solo archivos creditpyme_*.dump/.sha256 con más de
      -RetencionDias días. Nunca borra el respaldo recién creado ni otros archivos.
+  5. Con -Registro anota OK, ERROR u OMITIDO (otra ejecución en curso, salida 2) con fecha.
 
   Solo lee la base de origen. Compatible con Windows PowerShell 5.1.
 
@@ -23,9 +24,26 @@ param(
   [string]$Destino = "",
   [ValidateRange(1, 3650)][int]$RetencionDias = 14,
   [string]$Contenedor = "creditpyme-postgres",
-  [switch]$SinVerificar
+  [switch]$SinVerificar,
+  [string]$Registro = ""
 )
 $ErrorActionPreference = "Stop"
+function Write-Registro([string]$estado, [string]$detalle) {
+  if (-not $Registro) { return }
+  $dir = Split-Path -Parent $Registro
+  if ($dir) { New-Item -ItemType Directory -Force $dir | Out-Null }
+  Add-Content -Path $Registro -Encoding utf8 -Value ("{0} {1} {2}" -f (Get-Date).ToString("yyyy-MM-ddTHH:mm:sszzz"), $estado, $detalle)
+}
+# Un solo respaldo a la vez (también entre la tarea programada y una ejecución manual).
+$mutex = New-Object System.Threading.Mutex($false, "Global\CreditPymeRespaldo")
+$adquirido = $false
+try { $adquirido = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $adquirido = $true }
+if (-not $adquirido) {
+  Write-Registro "OMITIDO" "Ya hay un respaldo en ejecución."
+  [Console]::Error.WriteLine("Ya hay un respaldo en ejecución; se omite esta ejecución.")
+  exit 2
+}
+try {
 $raiz = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 if (-not $Destino) { $Destino = Join-Path $raiz "respaldos" }
 if (-not $BaseDatos) {
@@ -92,8 +110,17 @@ $borrados = @(Get-ChildItem -Path $Destino -File | Where-Object {
   })
 $borrados | Remove-Item -Force
 
-[pscustomobject]@{
+$resultado = [pscustomobject]@{
   archivo = $archivo; bytes = (Get-Item $archivo).Length; sha256 = $hash; base = $BaseDatos
   verificacion = $verificacion; retencion_dias = $RetencionDias; eliminados = $borrados.Count
   segundos = [math]::Round(((Get-Date) - $inicio).TotalSeconds, 1)
 } | ConvertTo-Json -Compress
+Write-Registro "OK" $resultado
+$resultado
+} catch {
+  Write-Registro "ERROR" (($_ | Out-String) -replace '\s+', ' ').Trim()
+  throw
+} finally {
+  if ($adquirido) { $mutex.ReleaseMutex() }
+  $mutex.Dispose()
+}

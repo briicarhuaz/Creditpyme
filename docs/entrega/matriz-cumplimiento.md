@@ -33,16 +33,16 @@ Leyenda: **Cumple** (implementado y probado) · **Evidencia** (implementado; fal
 | RNF-04 | Ayuda por campo, errores junto al dato, diseño adaptable | Cumple | Ver filas 12 y 13 |
 | RNF-05 | Consultas habituales < 2 s con la carga de un negocio pequeño | Cumple (medido) | `test_rendimiento.py` (60 clientes, 240 ventas): p95 ≤ 0,2 s en todas las consultas; ≤ 70 ms durante los cortes (ver `pruebas.md`) |
 | RNF-06 | Integridad: FK, CHECK, transacciones | Cumple | Migraciones 0001–0005, `test_restricciones.py`, `test_consistencia_2b3.py` |
-| RNF-07 | Respaldo diario y tarea programada de corte | **Implementado, sin activar** | `database/scripts/respaldo.ps1` (verificado) y `CREDITPYME_CORTES_INTERVALO_SEGUNDOS`; falta autorizar la programación |
+| RNF-07 | Respaldo diario y tarea programada de corte | Cumple (desarrollo local) | Tarea diaria del Programador de tareas con `respaldo.ps1` (verificación, retención de 14 días, registro y exclusión mutua); cortes automáticos cada 900 s en la API |
 
 ## Puntos contradictorios o ambiguos (ver `decisiones.md`)
 
 | Tema | Fuente | Situación |
 |---|---|---|
-| Recuperación de contraseña por correo con enlace temporal | H1 §6.2 (pantalla de acceso) | Implementada como clave temporal asignada por el administrador. **Contradicción con el H1.** |
+| Recuperación de contraseña por correo con enlace temporal | H1 §6.2 (pantalla de acceso) | **Resuelto:** se mantiene la clave temporal asignada por el administrador; la copia corregida del informe describe ese mecanismo |
 | «Que el usuario se inscriba con un login y password» | EN Hito 2 | Las cuentas las crean los administradores (coherente con el H1). Ambigüedad de interpretación. |
-| Costo o rendimiento efectivo del instrumento | Rúbrica ABET | No hay indicador explícito; TCEA = TEA porque no hay comisiones ni gastos (demostración en `decisiones.md`). |
-| Alojamiento y dirección web | EN entrega (PPT) | Sin despliegue público. |
+| Costo o rendimiento efectivo del instrumento | Rúbrica ABET | TCEA = TEA porque no hay comisiones ni gastos; la diferencia de 0.0008 puntos se debe al redondeo (`tcea.md`) |
+| Alojamiento y dirección web | EN entrega (PPT) | Sin despliegue público; alternativas evaluadas en `alojamiento.md` |
 
 ## Rúbricas
 

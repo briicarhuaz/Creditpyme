@@ -13,7 +13,7 @@ La aplicación está en `frontend/` y se abre en `/app/` del backend. Conserva l
 | Catálogo | Productos/servicios, metadatos, precios, modalidades, baja/reactivación e imagen binaria. |
 | Ventas | Nuevo POST /negocio/ventas/simulacion y registro existente con Idempotency-Key. |
 | Cronogramas | Venta persistida, obligaciones, moneda y condición original, también mediante GET /cliente/ventas y /cliente/ventas/{id} con titularidad comprobada. |
-| Pagos, mora, cuenta corriente y cortes | Integración visual pendiente; las páginas solo informan esta situación, sin cifras ni operaciones simuladas. |
+| Pagos, mora, cuenta corriente y cortes | Integrados en la fase 3C (ver abajo). |
 
 ## Ajustes mínimos del backend
 
@@ -27,10 +27,20 @@ Los contratos comprueban simulación sin escrituras y coincidencia con el regist
 
 Se prueban respuesta de simulación obsoleta, doble clic, expiración, permisos, escritorio 1440×1000 y móvil 390×844, incluidos menú, tablas y formulario de servicio. Capturas y resultado local en tests/evidencias/3a-3b/, excluidos de Git. Las pruebas usan datos ficticios de creditpyme_pruebas, sin cuentas de demostración ni cambios en desarrollo.
 
-## Siguiente bloque pendiente de autorización
+## Fases 3C y 3D implementadas (Claude Code, 27/11/2026)
 
-1. Integrar visualmente obligaciones, pagos y mora, con exigible actualizado y fecha real del servidor, sin pagos parciales ni reintentos automáticos de cobro.
-2. Integrar movimientos y estados históricos, seleccionados por identificador, corte, fecha de pago y moneda; respetar calendarios en transición. Una consulta GET no genera cortes.
-3. Completar impresión/exportación verificable, ayudas del bloque nuevo, evidencias finales, despliegue HTTPS y programación de cortes. No anunciar PDF, recuperación por correo ni tareas automáticas antes de implementarlos y validarlos.
+| Módulo | Integración |
+|---|---|
+| Obligaciones y pagos (negocio) | `GET /negocio/clientes/{id}/obligaciones` con filtro de estado, liquidación fresca con `GET /negocio/obligaciones/{id}` antes de pagar, `POST /negocio/obligaciones/{id}/pagos` y `GET /negocio/clientes/{id}/pagos`. Solo pagos completos; vuelto, medio e imputación del servidor. |
+| Cuenta corriente | `GET /negocio/clientes/{id}/movimientos` y `GET /cliente/movimientos`; saldo de cada movimiento. |
+| Estados de cuenta | `POST /negocio/cortes`, historial y detalle (negocio y cliente). El detalle incluye `id_venta` y `fecha_compra` de cada ítem; la mora se presenta como ítem separado. |
+| Portal del cliente | Exigible, vencidas, próximo vencimiento y disponible por cuenta; obligaciones, pagos, movimientos y estados propios. |
+| 3D | Ayuda por perfil y pantalla, aviso previo a la expiración de la sesión, CSV e impresión/PDF del navegador, estados de carga/error/vacío, móvil. |
 
-Estas tareas no forman parte de las fases 3A y 3B entregadas. Detalles de uso y archivos en frontend/README.md.
+Ajustes del backend: relación de solo lectura `EstadoCuentaDetalle.obligacion` (sin cambios de esquema ni migraciones) y tarea periódica opcional de cortes (`CREDITPYME_CORTES_INTERVALO_SEGUNDOS`, 0 = desactivada), que llama a la misma generación idempotente que la API y el CLI. El motor financiero no se modificó.
+
+## Pendiente
+
+1. Activar la tarea de cortes en el `.env` del entorno que se despliegue (decisión del responsable) o programar el CLI `python -m app.cli corte` en el sistema operativo.
+2. Despliegue HTTPS con su origen CORS exacto.
+3. Recuperación de contraseña por correo: requiere SMTP y credenciales; hoy la realiza el administrador.

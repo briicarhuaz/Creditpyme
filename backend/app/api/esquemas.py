@@ -457,6 +457,8 @@ class SalidaEstadoCuentaResumen(Esquema):
 class SalidaEstadoCuentaDetalle(Esquema):
     id_detalle_estado: int
     id_obligacion: int
+    id_venta: int
+    fecha_compra: datetime
     orden: int
     fecha_vencimiento: date
     capital: Decimal

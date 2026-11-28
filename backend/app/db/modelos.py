@@ -656,6 +656,19 @@ class EstadoCuentaDetalle(Base):
         back_populates="detalles", foreign_keys=[id_estado_cuenta],
         primaryjoin="EstadoCuentaDetalle.id_estado_cuenta == EstadoCuenta.id_estado_cuenta",
     )
+    # Solo lectura: identifica la compra de cada ítem en el listado de pago (enunciado, punto 6).
+    obligacion: Mapped["ObligacionPago"] = relationship(
+        primaryjoin="foreign(EstadoCuentaDetalle.id_obligacion) == ObligacionPago.id_obligacion",
+        viewonly=True,
+    )
+
+    @property
+    def id_venta(self) -> int:
+        return self.obligacion.id_venta
+
+    @property
+    def fecha_compra(self) -> datetime:
+        return self.obligacion.venta.fecha_hora_venta
 
 
 class Auditoria(Base):

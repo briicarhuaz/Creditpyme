@@ -1,6 +1,6 @@
 # Backend (Hito 2)
 
-> **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16, SQLAlchemy y Alembic), la fase 2B-1 (**API, autenticación y autorización**), la fase 2B-2 (**gestión administrativa y catálogo**) y la fase 2B-3 (**ventas, cronogramas, pagos, mora, cuenta corriente y cortes**). La corrección de cortes históricos requiere el esquema **0005**. Las fases 3A y 3B del frontend están integradas en `/app/`; el bloque visual de pagos, mora y cortes sigue pendiente.
+> **Estado:** implementadas con pruebas automatizadas la fase 1 (**motor financiero**), la fase 2A (**persistencia**: PostgreSQL 16, SQLAlchemy y Alembic), la fase 2B-1 (**API, autenticación y autorización**), la fase 2B-2 (**gestión administrativa y catálogo**) y la fase 2B-3 (**ventas, cronogramas, pagos, mora, cuenta corriente y cortes**). La corrección de cortes históricos requiere el esquema **0005**. Las fases 3A, 3B, 3C y 3D del frontend están integradas en `/app/`, incluidos pagos, mora, cuenta corriente y estados de cuenta.
 
 ## Aplicación web: fases 3A y 3B
 
@@ -28,7 +28,7 @@ No se modificó el motor financiero ni se necesitaron migraciones nuevas: desarr
 
 La migración 0005 agrega la moneda del estado y amplía la restricción única; mantiene activos los triggers de inalterabilidad. Su bajada falla si ya existen varios calendarios para un mismo cliente e instante, porque el esquema anterior no puede representarlos. No se elimina información para permitir esa bajada.
 
-Pruebas específicas: `tests/integracion/test_cortes_historicos.py`, `test_cortes.py`, `test_consistencia_2b3.py` y `test_migraciones.py`. La ejecución requiere la base aislada `creditpyme_pruebas`; activar `CREDITPYME_INTEGRACION_OBLIGATORIA=1` evita que la integración se omita por falta de PostgreSQL. La migración sobre desarrollo requiere autorización independiente. No se ha instalado una tarea programada: la recuperación se ejecuta mediante la API o el CLI.
+Pruebas específicas: `tests/integracion/test_cortes_historicos.py`, `test_cortes.py`, `test_consistencia_2b3.py` y `test_migraciones.py`. La ejecución requiere la base aislada `creditpyme_pruebas`; activar `CREDITPYME_INTEGRACION_OBLIGATORIA=1` evita que la integración se omita por falta de PostgreSQL. La migración sobre desarrollo requiere autorización independiente. La recuperación se ejecuta mediante la API, el CLI o la tarea periódica opcional de la API (`CREDITPYME_CORTES_INTERVALO_SEGUNDOS`, entre 60 y 86400; 0 la desactiva y es el valor por defecto). La tarea se ejecuta al iniciar y luego en cada intervalo, en su propia transacción; un fallo se registra en el log `creditpyme.cortes` y se reintenta. Al ser idempotente, varias instancias o una ejecución simultánea con la API no duplican estados.
 
 ## API (`app/main.py`, `app/api/`, `app/seguridad/`)
 
@@ -113,7 +113,7 @@ Responsabilidades previstas del backend (ver [`../docs/arquitectura/`](../docs/a
 - Autenticación con usuario y contraseña, y autorización por perfil.
 - Gestión de negocios, usuarios, clientes, condiciones de crédito y catálogo.
 - Cálculo financiero: conversión TEA/TN, cuota francesa con gracia capitalizada, pago en una sola fecha, interés moratorio y prelación de pagos. **(fase 1, implementado)**
-- Registro de ventas y pagos, cuenta corriente y listado de pago del ciclo.
+- Tarea programada de corte del ciclo (opcional, `CREDITPYME_CORTES_INTERVALO_SEGUNDOS`). El estado VENCIDA se deriva al consultar, sin escribir en el cronograma. **(fase 3D, implementado)**
 - Tarea programada de corte del ciclo y marcado de obligaciones vencidas.
 - Registro de todas las operaciones en la tabla `auditoria`.
 

@@ -110,6 +110,8 @@ class Configuracion:
     login_ventana_segundos: int = 900   # 15 minutos
     # Imágenes del catálogo: fuera del control de versiones (backend/medios/ está en .gitignore).
     dir_medios: Path = field(default_factory=lambda: RAIZ_REPOSITORIO / "backend" / "medios")
+    # Generación periódica de cortes: 0 la desactiva; si no, entre 60 s y 1 día.
+    cortes_intervalo_segundos: int = 0
 
     def __post_init__(self) -> None:
         if self.entorno not in ENTORNOS:
@@ -117,6 +119,8 @@ class Configuracion:
         validar_secreto(self.jwt_secreto)
         for origen in self.cors_origenes:
             validar_origen_cors(origen)
+        if self.cortes_intervalo_segundos != 0 and not 60 <= self.cortes_intervalo_segundos <= 86400:
+            raise RuntimeError("CREDITPYME_CORTES_INTERVALO_SEGUNDOS debe ser 0 (desactivado) o estar entre 60 y 86400")
         if not 1 <= self.jwt_minutos <= 24 * 60:
             raise RuntimeError("CREDITPYME_JWT_MINUTOS debe estar entre 1 y 1440")
 
@@ -136,4 +140,5 @@ class Configuracion:
             entorno=os.environ.get("CREDITPYME_ENTORNO", "desarrollo"),
             cors_origenes=origenes,
             dir_medios=Path(os.environ.get("CREDITPYME_DIR_MEDIOS") or RAIZ_REPOSITORIO / "backend" / "medios"),
+            cortes_intervalo_segundos=int(os.environ.get("CREDITPYME_CORTES_INTERVALO_SEGUNDOS", "0")),
         )

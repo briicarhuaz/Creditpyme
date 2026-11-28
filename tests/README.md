@@ -17,7 +17,7 @@ Las pruebas unitarias del motor financiero y las pruebas PostgreSQL/API están e
 
 `test_contratos_frontend.py` valida los ajustes de API. `test_frontend_navegador.py` inicia Uvicorn local y ejecuta [`frontend-e2e.cjs`](frontend-e2e.cjs) con Node, Playwright y Edge en Windows (Chromium en otros sistemas). Usa cuentas ficticias, commits reales y comprobación posterior en otra conexión SQL. No utiliza credenciales de desarrollo.
 
-Node debe poder resolver `playwright`. En Codex se usa el paquete ya incluido en el runtime: declarar `NODE_PATH` con la ruta de paquetes obtenida mediante `load_workspace_dependencies`, sin instalar dependencias. Fuera de Codex se usa la instalación de Playwright del entorno de pruebas.
+Node debe poder resolver `playwright`. En Codex se usa el paquete ya incluido en el runtime: declarar `NODE_PATH` con la ruta de paquetes obtenida mediante `load_workspace_dependencies`, sin instalar dependencias. Fuera de Codex se usa la instalación de Playwright del entorno de pruebas. Si Node no lo resuelve, `NODE_PATH` puede apuntar a una carpeta `node_modules` existente que ya contenga `playwright` (por ejemplo, la caché de `npx` del MCP de Playwright), sin instalar dependencias.
 
 ```powershell
 # Desde backend/, con Node y Playwright disponibles:
@@ -27,3 +27,7 @@ $env:CREDITPYME_EVIDENCIAS=(Join-Path (Resolve-Path ..) 'tests\evidencias\3a-3b'
 ```
 
 Sin `CREDITPYME_EVIDENCIAS`, las capturas quedan en el directorio temporal de pytest. Con esa configuración se conservan ocho capturas y `resultado.json`, excluidos de Git. Si falta Node/Playwright o no inicia el navegador, el test falla; no informa un recorrido omitido como aprobado.
+
+### Cobranza y estados de cuenta 3C y 3D
+
+`test_frontend_cobranza.py` ejecuta [`frontend-cobranza.cjs`](frontend-cobranza.cjs) con el mismo mecanismo, un reloj fijo inyectado en la API y datos ficticios con commits reales. Con `CREDITPYME_EVIDENCIAS_3C` conserva ocho capturas y `resultado.json` en `tests/evidencias/3c-3d/` (excluidas de Git). `test_cortes_programados.py` valida la tarea periódica de cortes.

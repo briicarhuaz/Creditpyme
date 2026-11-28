@@ -7,7 +7,8 @@ Ejecución en desarrollo (desde backend/, con PostgreSQL en marcha y el .env):
 Documentación OpenAPI en desarrollo: http://127.0.0.1:8000/docs
 """
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +20,7 @@ from app.api.rutas import autenticacion, cliente, medios, negocio, plataforma, s
 from app.config import Configuracion
 from app.db.sesion import crear_fabrica_sesiones, crear_motor
 from app.seguridad.limitador import LimitadorIntentos
+from app.servicios.cortes_programados import programar_cortes
 from app.servicios.reloj import Reloj, RelojSistema
 
 VERSION = "0.3.0"
@@ -29,9 +31,18 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
     motor = crear_motor(url=config.url_base_datos)
 
     @asynccontextmanager
-    async def ciclo_de_vida(_: FastAPI):
-        yield
-        motor.dispose()
+    async def ciclo_de_vida(aplicacion: FastAPI):
+        tarea = None
+        if config.cortes_intervalo_segundos:
+            tarea = asyncio.create_task(programar_cortes(aplicacion, config.cortes_intervalo_segundos))
+        try:
+            yield
+        finally:
+            if tarea is not None:
+                tarea.cancel()
+                with suppress(asyncio.CancelledError):
+                    await tarea
+            motor.dispose()
 
     documentacion = config.documentacion_visible
     app = FastAPI(

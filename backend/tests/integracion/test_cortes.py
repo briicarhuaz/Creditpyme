@@ -99,10 +99,13 @@ def test_octubre_limite_temporal_detalles_totales_y_auditoria(entorno_api, esc, 
     assert datetime.fromisoformat(e["fecha_corte"].replace("Z", "+00:00")) == CORTE_UTC
     assert datetime.fromisoformat(e["fecha_generacion"].replace("Z", "+00:00")) == CORTE_UTC
     assert e["fecha_pago"] == "2026-11-05"
-    assert [d["id_obligacion"] for d in e["detalles"]] == [unico["id_obligacion"], cuotas[0]["id_obligacion"]]
+    # Enunciado §6 (AUD-03): orden cronológico de compra; la venta en cuotas (05/09) precede al pago único.
+    assert [d["id_obligacion"] for d in e["detalles"]] == [cuotas[0]["id_obligacion"], unico["id_obligacion"]]
     assert [d["orden"] for d in e["detalles"]] == [1, 2]
-    assert [d["fecha_vencimiento"] for d in e["detalles"]] == ["2026-10-05", "2026-11-05"]
-    assert D(e["detalles"][1]["capital"]) == D(CASOS_CUOTAS["TEA-01"]["filas"][0][3])
+    # Por fecha de compra (05/09 cuota que vence el 05/11; 12/09 pago único que vence el 05/10).
+    assert [d["fecha_vencimiento"] for d in e["detalles"]] == ["2026-11-05", "2026-10-05"]
+    cuota = next(d for d in e["detalles"] if d["id_obligacion"] == cuotas[0]["id_obligacion"])
+    assert D(cuota["capital"]) == D(CASOS_CUOTAS["TEA-01"]["filas"][0][3])
     for total, campo in (("total_capital", "capital"), ("total_compensatorio", "interes_compensatorio"),
                          ("total_moratorio", "interes_moratorio"), ("total_pagar", "total")):
         assert D(e[total]) == sum((D(d[campo]) for d in e["detalles"]), D("0.00"))

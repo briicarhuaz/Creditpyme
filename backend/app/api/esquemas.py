@@ -450,7 +450,10 @@ class TotalesObligaciones(Esquema):
     capital: Decimal
     compensatorio: Decimal
     moratorio: Decimal
-    total_exigible: Decimal
+    total_exigible: Decimal = Field(description="Total pendiente del cronograma, liquidado a la fecha")
+    # AUD-14: lo vencido o que vence hoy, separado de las cuotas con vencimiento posterior.
+    exigible_a_la_fecha: Decimal = Field(description="Obligaciones vencidas o que vencen hoy, con su mora")
+    por_vencer: Decimal = Field(description="Obligaciones con vencimiento posterior a la fecha de liquidación")
 
 
 class SalidaObligaciones(Esquema):
@@ -462,6 +465,7 @@ class SalidaObligaciones(Esquema):
     totales: TotalesObligaciones
     credito_utilizado: Decimal
     credito_disponible: Decimal | None
+    moneda_cuenta: Literal["PEN", "USD"] | None = Field(description="Moneda de la condición vigente (línea y disponible)")
 
 
 class SalidaRegistroPago(SalidaPago):
@@ -471,6 +475,7 @@ class SalidaRegistroPago(SalidaPago):
     estado_venta: str
     credito_utilizado: Decimal
     credito_disponible: Decimal | None
+    moneda_cuenta: Literal["PEN", "USD"] | None = None
 
 
 class SalidaHistorialPago(SalidaPago):
@@ -530,3 +535,4 @@ class SalidaMovimiento(Esquema):
     saldo_resultante: Decimal
     id_venta: int | None
     id_pago: int | None
+    moneda: Literal["PEN", "USD"] = Field(description="Moneda de la operación que originó el movimiento")

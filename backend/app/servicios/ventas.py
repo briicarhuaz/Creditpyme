@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
-from app.db.modelos import CondicionCredito, DetalleVenta, MovimientoCuenta, ObligacionPago, Producto, Venta
+from app.db.modelos import CondicionCredito, DetalleVenta, MovimientoCuenta, Negocio, ObligacionPago, Producto, Venta
 from app.finanzas import CondicionCredito as CondicionMotor
 from app.finanzas import ItemVenta, Tasa, TipoTasa, calcular_monto_venta, simular_venta_credito
 from app.tiempo import a_hora_local, a_instante
@@ -51,7 +51,26 @@ def credito_utilizado(sesion: Session, id_negocio: int, id_cliente: int) -> Deci
         ObligacionPago.estado != "PAGADA"))
 
 
-def presentar(sesion: Session, venta: Venta, repetida: bool = False, cache: dict | None = None) -> dict:
+CAMPOS_CUOTA = ("numero_cuota", "fecha_vencimiento", "saldo_inicial", "interes_compensatorio", "amortizacion",
+                "monto_total", "saldo_pendiente")
+
+
+def cronograma_a_la_fecha(venta: Venta, hoy) -> list[dict]:
+    """Cronograma contractual con el estado de consulta derivado a ``hoy`` (AUD-04).
+
+    Mismo criterio que pagos.presentar_obligacion: una cuota sin pago y con vencimiento anterior a la
+    fecha local del negocio está VENCIDA aunque el generador de cortes aún no la haya marcado. No se
+    escribe nada ni se alteran importes.
+    """
+    filas = []
+    for o in venta.obligaciones:
+        estado = "PAGADA" if o.estado == "PAGADA" else "VENCIDA" if o.fecha_vencimiento < hoy else "PENDIENTE"
+        filas.append({**{c: getattr(o, c) for c in CAMPOS_CUOTA}, "estado": estado})
+    return filas
+
+
+def presentar(sesion: Session, venta: Venta, repetida: bool = False, cache: dict | None = None,
+              reloj: Reloj | None = None) -> dict:
     # ``cache`` solo se usa dentro de una misma consulta de lectura (listar): crédito y
     # condición vigente del cliente no cambian entre ventas de esa respuesta.
     clave = (venta.id_negocio, venta.id_cliente)
@@ -66,9 +85,17 @@ def presentar(sesion: Session, venta: Venta, repetida: bool = False, cache: dict
     # Si no hay condición activa, la versión de la venta conserva el límite de referencia.
     limite = cond.limite_credito if cond else sesion.get(CondicionCredito, venta.id_condicion).limite_credito
     original = sesion.get(CondicionCredito, venta.id_condicion)
-    return {"moneda": original.moneda, "condicion_original": original,
-            **{campo: getattr(venta, campo) for campo in CAMPOS_SALIDA},
-            "credito_utilizado": usado, "credito_disponible": limite - usado, "repetida": repetida}
+    salida = {"moneda": original.moneda, "condicion_original": original,
+              **{campo: getattr(venta, campo) for campo in CAMPOS_SALIDA},
+              "credito_utilizado": usado, "credito_disponible": limite - usado, "repetida": repetida}
+    if reloj is not None:
+        zona = cache.get(("zona", venta.id_negocio)) if cache is not None else None
+        if zona is None:
+            zona = sesion.get(Negocio, venta.id_negocio).zona_horaria
+            if cache is not None:
+                cache[("zona", venta.id_negocio)] = zona
+        salida["obligaciones"] = cronograma_a_la_fecha(venta, a_hora_local(reloj.ahora(), zona).date())
+    return salida
 
 
 def obtener_propia(sesion: Session, request: Request, ctx: Contexto, id_venta: int) -> Venta:
@@ -82,7 +109,8 @@ def obtener_propia(sesion: Session, request: Request, ctx: Contexto, id_venta: i
     raise no_encontrado("venta")
 
 
-def listar(sesion: Session, ctx: Contexto, id_cliente: int | None, estado: str | None) -> list[dict]:
+def listar(sesion: Session, ctx: Contexto, id_cliente: int | None, estado: str | None,
+           reloj: Reloj | None = None) -> list[dict]:
     consulta = select(Venta).where(Venta.id_negocio == ctx.negocio.id_negocio).order_by(Venta.id_venta)
     if id_cliente is not None:
         consulta = consulta.where(Venta.id_cliente == id_cliente)
@@ -91,7 +119,7 @@ def listar(sesion: Session, ctx: Contexto, id_cliente: int | None, estado: str |
     # RNF-05: carga anticipada de cronograma y detalle, y crédito calculado una vez por cliente.
     consulta = consulta.options(selectinload(Venta.obligaciones), selectinload(Venta.detalles))
     cache: dict = {}
-    return [presentar(sesion, venta, cache=cache) for venta in sesion.scalars(consulta)]
+    return [presentar(sesion, venta, cache=cache, reloj=reloj) for venta in sesion.scalars(consulta)]
 
 
 def _existente(sesion: Session, id_negocio: int, clave: str, huella: str) -> Venta | None:

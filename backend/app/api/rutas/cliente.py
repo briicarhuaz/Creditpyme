@@ -28,19 +28,22 @@ IdRegistro = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 @router.get("/ventas", response_model=list[SalidaVenta], summary="Ventas y cronogramas de las cuentas propias")
 def mis_ventas(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
-               ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+               ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION,
+               reloj: Reloj = Depends(obtener_reloj)):
     cuentas = pagos.cuentas_propias(ctx, id_negocio)
     filas = sesion.scalars(select(Venta).where(Venta.id_cliente.in_([c.id_cliente for c in cuentas]))
                            .order_by(Venta.id_venta.desc()))
-    return [ventas.presentar(sesion, v) for v in filas]
+    cache: dict = {}
+    return [ventas.presentar(sesion, v, cache=cache, reloj=reloj) for v in filas]
 
 
 @router.get("/ventas/{id_venta}", response_model=SalidaVenta, summary="Cronograma de una venta propia")
-def mi_venta(id_venta: IdRegistro, request: Request, ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
+def mi_venta(id_venta: IdRegistro, request: Request, ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION,
+             reloj: Reloj = Depends(obtener_reloj)):
     venta = sesion.get(Venta, id_venta)
     if venta is not None and any(c.id_cliente == venta.id_cliente and c.id_negocio == venta.id_negocio
                                  for c in ctx.cuentas_cliente):
-        return ventas.presentar(sesion, venta)
+        return ventas.presentar(sesion, venta, reloj=reloj)
     if venta is not None:
         denegar_con_auditoria(sesion, request, ctx, "VENTA_DE_OTRO_CLIENTE", {"id_venta": id_venta},
                               no_encontrado("venta"))
@@ -71,7 +74,7 @@ def mi_estado_cuenta(id_estado_cuenta: IdRegistro,
 def mis_movimientos(id_negocio: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
                      ctx: Contexto = Depends(solo_cliente), sesion: Session = SESION):
     filas = [m for ficha in pagos.cuentas_propias(ctx, id_negocio) for m in cortes.movimientos(sesion, ficha)]
-    return sorted(filas, key=lambda m: (m.fecha, m.id_movimiento))
+    return sorted(filas, key=lambda m: (m["fecha"], m["id_movimiento"]))
 
 
 @router.get("/obligaciones", response_model=list[SalidaObligaciones],

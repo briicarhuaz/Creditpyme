@@ -41,7 +41,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await esperar('Cobranza');
     await ir(`negocio/pagos.html?cliente=${cfg.titular}`);
     await page.locator('#tabla-obligaciones tr').filter({ hasText: 'Vencida' }).first().waitFor();
-    assert.equal(await kpi('Total exigible hoy'), await fmt(1528.33));
+    assert.equal(await kpi('Exigible a la fecha'), await fmt(1528.33)); assert.equal(await kpi('Total pendiente del cronograma'), await fmt(1528.33));
     assert.equal(await kpi('Interés moratorio'), await fmt(7.57));
     await esperar('10 días de atraso'); await esperar('obligación(es) vencida(s)');
     const api0 = (await request(`/negocio/clientes/${cfg.titular}/obligaciones`)).body;
@@ -72,7 +72,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     assert.equal(pagos.length, 1); assert.equal(pagos[0].excedente, '1.67'); assert.equal(pagos[0].monto_interes_moratorio, '7.57');
     const api1 = (await request(`/negocio/clientes/${cfg.titular}/obligaciones`)).body;
     assert.equal(api1.totales.total_exigible, '0.00'); assert.equal(Number(api1.credito_utilizado), 0);
-    assert.equal(await kpi('Total exigible hoy'), await fmt(0));
+    assert.equal(await kpi('Exigible a la fecha'), await fmt(0)); assert.equal(await kpi('Total pendiente del cronograma'), await fmt(0));
     assert.equal(await kpi('Crédito disponible'), await fmt(api1.credito_disponible));
     await page.locator('#tabla-pagos tr').filter({ hasText: 'Transferencia' }).waitFor();
     await page.getByRole('button', { name: 'Pagadas', exact: true }).click();
@@ -139,7 +139,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await logout();
 
     // ---- Cliente: solo sus operaciones, sin acciones de cobro ----
-    await login(cfg.cliente,'CLIENTE'); await esperar('Exigible hoy');
+    await login(cfg.cliente,'CLIENTE'); await esperar('Exigible a la fecha');
     await ir('cliente/obligaciones.html?estado=PAGADA');
     await page.locator('#tabla-obligaciones tr').filter({ hasText: 'Pagada' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Registrar pago' }).count(), 0);

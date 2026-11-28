@@ -3,13 +3,14 @@
 from datetime import datetime, timezone
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
-from app.db.modelos import Cliente, CondicionCredito, EstadoCuenta, EstadoCuentaDetalle, MovimientoCuenta, Negocio, ObligacionPago, Venta
+from app.db.modelos import (Cliente, CondicionCredito, EstadoCuenta, EstadoCuentaDetalle, MovimientoCuenta, Negocio,
+                             ObligacionPago, Pago, Venta)
 from app.finanzas.fechas import determinar_ciclo, fecha_hora_corte
 from app.finanzas.redondeo import CERO, en_contexto_calculo, redondear_monto
 from app.tiempo import a_hora_local, a_instante
@@ -83,7 +84,9 @@ def generar(sesion: Session, instante_referencia_utc: datetime, id_negocio: int 
                 Venta, ObligacionPago.id_venta == Venta.id_venta).where(
                     ObligacionPago.id_negocio == negocio.id_negocio,
                     ObligacionPago.id_cliente == ficha.id_cliente, Venta.fecha_hora_venta <= referencia,
-                ).order_by(ObligacionPago.fecha_vencimiento, Venta.fecha_hora_venta,
+                # Enunciado §6 (AUD-03): compras en orden cronológico de la venta; desempate estable por venta,
+                # cuota y obligación. Los estados ya emitidos conservan el orden con el que se emitieron.
+                ).order_by(Venta.fecha_hora_venta, Venta.id_venta,
                            ObligacionPago.numero_cuota, ObligacionPago.id_obligacion)
                 .options(joinedload(ObligacionPago.venta), joinedload(ObligacionPago.pago))
                 .execution_options(populate_existing=True)).all()
@@ -185,7 +188,23 @@ def obtener_propio(sesion: Session, request: Request, ctx: Contexto, id_estado_c
     raise no_encontrado("estado de cuenta")
 
 
-def movimientos(sesion: Session, ficha: Cliente) -> list[MovimientoCuenta]:
-    return list(sesion.scalars(select(MovimientoCuenta).where(
-        MovimientoCuenta.id_negocio == ficha.id_negocio, MovimientoCuenta.id_cliente == ficha.id_cliente,
-    ).order_by(MovimientoCuenta.fecha, MovimientoCuenta.id_movimiento)))
+CAMPOS_MOVIMIENTO = tuple(c.key for c in MovimientoCuenta.__table__.columns)
+
+
+def movimientos(sesion: Session, ficha: Cliente) -> list[dict]:
+    """Movimientos de la cuenta con la moneda de SU operación (AUD-01).
+
+    La moneda no se guarda en el movimiento: se resuelve sin ambigüedad por la condición con la que se
+    pactó la venta (directa, o pago → obligación → venta). Así una cuenta que cambió de moneda conserva
+    la moneda histórica de cada cargo y abono; no hay conversión ni se reescriben importes.
+    """
+    id_venta = func.coalesce(MovimientoCuenta.id_venta, ObligacionPago.id_venta)
+    filas = sesion.execute(
+        select(MovimientoCuenta, CondicionCredito.moneda)
+        .outerjoin(Pago, Pago.id_pago == MovimientoCuenta.id_pago)
+        .outerjoin(ObligacionPago, ObligacionPago.id_obligacion == Pago.id_obligacion)
+        .outerjoin(Venta, Venta.id_venta == id_venta)
+        .outerjoin(CondicionCredito, CondicionCredito.id_condicion == Venta.id_condicion)
+        .where(MovimientoCuenta.id_negocio == ficha.id_negocio, MovimientoCuenta.id_cliente == ficha.id_cliente)
+        .order_by(MovimientoCuenta.fecha, MovimientoCuenta.id_movimiento)).all()
+    return [{**{k: getattr(m, k) for k in CAMPOS_MOVIMIENTO}, "moneda": moneda} for m, moneda in filas]

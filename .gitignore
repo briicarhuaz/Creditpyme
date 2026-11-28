@@ -49,3 +49,6 @@ desktop.ini
 
 # Capturas y trazas de navegador de las pruebas de integración (datos ficticios).
 /tests/evidencias/
+
+# Evidencias de auditorías (capturas, logs y extractos de fuentes del curso): se conservan en local, no se publican.
+/docs/auditorias/*/evidencias/

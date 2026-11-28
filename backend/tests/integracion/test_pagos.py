@@ -93,7 +93,7 @@ def test_tea02_liquidacion_pago_y_persistencia(entorno_api, esc, venta_mora):
     assert listado["fecha_liquidacion"] == caso["pago_real"].isoformat()
     assert {k: D(v) for k, v in listado["totales"].items()} == {
         "capital": D("1500.00"), "compensatorio": D("20.76"), "moratorio": D("7.57"),
-        "total_exigible": D("1528.33")}
+        "total_exigible": D("1528.33"), "exigible_a_la_fecha": D("1528.33"), "por_vencer": D("0.00")}
     detalle = entorno_api.http.get(f"/negocio/obligaciones/{o['id_obligacion']}", headers=h)
     assert detalle.status_code == 200 and detalle.json() == o
     assert foto(entorno_api, esc.cliente_a1.id_cliente) == antes  # GET no persiste VENCIDA ni mora

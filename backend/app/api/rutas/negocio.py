@@ -140,20 +140,21 @@ def crear_venta(datos: EntradaVenta, request: Request, response: Response,
     venta, repetida = ventas.crear(sesion, request, ctx, datos.model_dump(), clave, reloj)
     if repetida:
         response.status_code = status.HTTP_200_OK
-    return ventas.presentar(sesion, venta, repetida)
+    return ventas.presentar(sesion, venta, repetida, reloj=reloj)
 
 
 @router.get("/ventas", response_model=list[SalidaVenta], summary="Ventas del propio negocio")
 def listar_ventas(id_cliente: Annotated[int | None, Query(gt=0, le=2**63 - 1)] = None,
                   estado: Literal["VIGENTE", "CANCELADA", "RECHAZADA"] | None = None,
-                  ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
-    return ventas.listar(sesion, ctx, id_cliente, estado)
+                  ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION,
+                  reloj: Reloj = Depends(obtener_reloj)):
+    return ventas.listar(sesion, ctx, id_cliente, estado, reloj)
 
 
 @router.get("/ventas/{id_venta}", response_model=SalidaVenta, summary="Una venta del propio negocio")
 def obtener_venta(id_venta: IdRegistro, request: Request, ctx: Contexto = Depends(solo_negocio),
-                  sesion: Session = SESION):
-    return ventas.presentar(sesion, ventas.obtener_propia(sesion, request, ctx, id_venta))
+                  sesion: Session = SESION, reloj: Reloj = Depends(obtener_reloj)):
+    return ventas.presentar(sesion, ventas.obtener_propia(sesion, request, ctx, id_venta), reloj=reloj)
 
 
 @router.get("/resumen", response_model=SalidaResumenNegocio,

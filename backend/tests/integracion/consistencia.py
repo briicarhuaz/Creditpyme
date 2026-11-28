@@ -97,9 +97,11 @@ def verificar_consistencia(sesion: Session, id_negocio: int, id_cliente: int) ->
                           key=lambda d: d.orden)
         assert detalles, ("estado vacío", estado.id_estado_cuenta)
         assert [d.orden for d in detalles] == list(range(1, len(detalles) + 1))
-        fechas = [(d.fecha_vencimiento, por_venta[por_obligacion[d.id_obligacion].id_venta].fecha_hora_venta)
+        # Enunciado §6 (AUD-03): compras por fecha y hora de la venta, con desempate estable.
+        claves = [(por_venta[por_obligacion[d.id_obligacion].id_venta].fecha_hora_venta,
+                   por_obligacion[d.id_obligacion].id_venta, por_obligacion[d.id_obligacion].numero_cuota)
                   for d in detalles]
-        assert fechas == sorted(fechas)
+        assert claves == sorted(claves), ("orden cronológico de compras", estado.id_estado_cuenta)
         for detalle in detalles:
             assert detalle.fecha_vencimiento == por_obligacion[detalle.id_obligacion].fecha_vencimiento
             assert detalle.total == detalle.capital + detalle.interes_compensatorio + detalle.interes_moratorio

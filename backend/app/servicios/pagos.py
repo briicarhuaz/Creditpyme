@@ -78,7 +78,9 @@ def _credito(sesion: Session, ficha: Cliente) -> dict:
     cond = condiciones.vigente(sesion, ficha)
     # Una ficha sin condición vigente puede consultarse; su disponible no está definido.
     return {"credito_utilizado": usado,
-            "credito_disponible": cond.limite_credito - usado if cond is not None else None}
+            "credito_disponible": cond.limite_credito - usado if cond is not None else None,
+            # AUD-02: la línea y el disponible se expresan en la moneda de la condición vigente.
+            "moneda_cuenta": cond.moneda if cond is not None else None}
 
 
 def listar_obligaciones(sesion: Session, ficha: Cliente, negocio: Negocio, reloj: Reloj,
@@ -95,6 +97,8 @@ def listar_obligaciones(sesion: Session, ficha: Cliente, negocio: Negocio, reloj
         "compensatorio": sum((o["interes_compensatorio"] for o in pendientes), CERO),
         "moratorio": sum((o["interes_moratorio"] for o in pendientes), CERO),
         "total_exigible": sum((o["total_exigible"] for o in pendientes), CERO),
+        "exigible_a_la_fecha": sum((o["total_exigible"] for o in pendientes if o["fecha_vencimiento"] <= hoy), CERO),
+        "por_vencer": sum((o["total_exigible"] for o in pendientes if o["fecha_vencimiento"] > hoy), CERO),
     }
     return {"id_cliente": ficha.id_cliente, "id_negocio": negocio.id_negocio,
             "nombre_comercial": negocio.nombre_comercial, "fecha_liquidacion": hoy,

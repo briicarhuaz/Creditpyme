@@ -29,6 +29,48 @@ from app.servicios.reloj import Reloj, RelojSistema
 VERSION = "0.3.0"
 
 
+
+# Orígenes externos que usa el frontend: Google Fonts (hojas de estilo y archivos de fuente).
+FUENTES_CSS, FUENTES = "https://fonts.googleapis.com", "https://fonts.gstatic.com"
+
+
+def politica_de_contenido(config: Configuracion) -> str:
+    """CSP del frontend y la API. Sin scripts en línea; los estilos en línea son atributos del diseño."""
+    imagenes = ["'self'", "data:", "blob:"]
+    if config.cloudinary_url:
+        imagenes.append("https://res.cloudinary.com")
+    return "; ".join([
+        "default-src 'self'", "script-src 'self'", f"style-src 'self' 'unsafe-inline' {FUENTES_CSS}",
+        f"font-src 'self' {FUENTES}", f"img-src {' '.join(imagenes)}", "connect-src 'self'",
+        "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+    ])
+
+
+def cabeceras_seguras(config: Configuracion, politica: str) -> dict[str, str]:
+    cabeceras = {
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": politica,
+        "X-Frame-Options": "DENY",                      # equivalente de frame-ancestors para navegadores antiguos
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+        "Cross-Origin-Opener-Policy": "same-origin",
+    }
+    if config.entorno == "produccion":
+        # El proveedor sirve solo HTTPS (redirige HTTP); HSTS evita volver a intentarlo por HTTP.
+        cabeceras["Strict-Transport-Security"] = "max-age=31536000"
+    return cabeceras
+
+
+def ip_del_cliente(cabecera: str | None, saltos: int) -> str | None:
+    """IP del cliente según X-Forwarded-For, contando ``saltos`` proxies de confianza desde la derecha."""
+    if not cabecera or saltos <= 0:
+        return None
+    entradas = [e.strip() for e in cabecera.split(",") if e.strip()]
+    if len(entradas) < saltos:
+        return None
+    return entradas[-saltos]
+
 def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -> FastAPI:
     config = config or Configuracion.desde_entorno()
     motor = crear_motor(url=config.url_base_datos)
@@ -81,12 +123,23 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
             expose_headers=["Retry-After"],
         )
 
+    politica = politica_de_contenido(config)
+
     @app.middleware("http")
     async def cabeceras_de_seguridad(request: Request, siguiente):
         respuesta = await siguiente(request)
-        respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
-        respuesta.headers.setdefault("Cache-Control", "no-store")
+        for nombre, valor in cabeceras_seguras(config, politica).items():
+            respuesta.headers.setdefault(nombre, valor)
         return respuesta
+
+    if config.saltos_proxy:
+        @app.middleware("http")
+        async def cliente_detras_del_proxy(request: Request, siguiente):
+            # Se ejecuta antes que el resto: el límite de intentos y la auditoría ven la IP real.
+            ip = ip_del_cliente(request.headers.get("x-forwarded-for"), config.saltos_proxy)
+            if ip:
+                request.scope["client"] = (ip, 0)
+            return await siguiente(request)
 
     registrar_manejadores(app)
     app.include_router(salud.router)

@@ -36,6 +36,8 @@ Consulta del 28/11/2026, en fuentes públicas y en las páginas de precios citad
    - Despliegue más simple, sin suspensión y con volumen para las imágenes.
 3. **Alternativa A (Render Free + Neon Free) es la opción preparada en el repositorio, de costo cero y sin tarjeta.** Con la migración 0006 las imágenes ya persisten en Neon; la única limitación es el arranque en frío tras 15 min sin tráfico (abrir la URL un minuto antes de la exposición).
 
+> **Procedimiento vigente, riesgos, ensayo local y reversión:** [`preparacion-despliegue.md`](preparacion-despliegue.md). Esa guía prevalece sobre los pasos resumidos que siguen (por ejemplo, crear Neon con PostgreSQL 16 y verificar `CREDITPYME_SALTOS_PROXY`).
+
 ## Pasos de despliegue: Render + Neon (los realiza el equipo con sus cuentas)
 
 Ambas cuentas se crean gratis con «Sign in with GitHub». El asistente no crea cuentas ni maneja credenciales.

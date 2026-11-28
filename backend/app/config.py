@@ -129,6 +129,10 @@ class Configuracion:
     # cambio de contraseña obligatorio. Después conviene retirar ambas variables.
     admin_email: str | None = None
     admin_clave_inicial: str | None = field(default=None, repr=False)
+    # Proxies de confianza delante de la API (Render: 1). La IP del cliente es la entrada de
+    # X-Forwarded-For que añadió el más externo de ellos, contada desde la DERECHA: las entradas de la
+    # izquierda las escribe el propio cliente y no sirven para el límite de intentos. 0 = sin proxy.
+    saltos_proxy: int = 0
 
     def __post_init__(self) -> None:
         if self.entorno not in ENTORNOS:
@@ -153,6 +157,8 @@ class Configuracion:
                 raise RuntimeError(str(exc)) from None
         if bool(self.admin_email) != bool(self.admin_clave_inicial):
             raise RuntimeError("Defina juntas CREDITPYME_ADMIN_EMAIL y CREDITPYME_ADMIN_CLAVE_INICIAL")
+        if not 0 <= self.saltos_proxy <= 5:
+            raise RuntimeError("CREDITPYME_SALTOS_PROXY debe estar entre 0 y 5")
         if not 1 <= self.jwt_minutos <= 24 * 60:
             raise RuntimeError("CREDITPYME_JWT_MINUTOS debe estar entre 1 y 1440")
 
@@ -177,4 +183,5 @@ class Configuracion:
             medios=os.environ.get("CREDITPYME_MEDIOS") or None,
             admin_email=os.environ.get("CREDITPYME_ADMIN_EMAIL") or None,
             admin_clave_inicial=os.environ.get("CREDITPYME_ADMIN_CLAVE_INICIAL") or None,
+            saltos_proxy=int(os.environ.get("CREDITPYME_SALTOS_PROXY", "0")),
         )

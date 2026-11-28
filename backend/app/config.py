@@ -64,6 +64,7 @@ def normalizar_url(url: str) -> str:
 
 
 ENTORNOS = ("desarrollo", "pruebas", "produccion")
+MEDIOS = ("disco", "bd")
 LONGITUD_MINIMA_SECRETO = 32
 
 
@@ -120,8 +121,10 @@ class Configuracion:
     dir_medios: Path = field(default_factory=lambda: RAIZ_REPOSITORIO / "backend" / "medios")
     # Generación periódica de cortes: 0 la desactiva; si no, entre 60 s y 1 día.
     cortes_intervalo_segundos: int = 0
-    # Imágenes persistentes fuera del disco del servidor (obligatorio en producción).
+    # Imágenes persistentes fuera del disco del servidor: Cloudinary (si hay URL) o PostgreSQL.
     cloudinary_url: str | None = field(default=None, repr=False)
+    # "disco" (desarrollo y pruebas) o "bd" (tabla medio_imagen). Por omisión, "bd" en producción.
+    medios: str | None = None
     # Primera cuenta de plataforma: se crea al iniciar SOLO si no existe ninguna, con
     # cambio de contraseña obligatorio. Después conviene retirar ambas variables.
     admin_email: str | None = None
@@ -135,8 +138,13 @@ class Configuracion:
             validar_origen_cors(origen)
         if self.cortes_intervalo_segundos != 0 and not 60 <= self.cortes_intervalo_segundos <= 86400:
             raise RuntimeError("CREDITPYME_CORTES_INTERVALO_SEGUNDOS debe ser 0 (desactivado) o estar entre 60 y 86400")
-        if self.entorno == "produccion" and not self.cloudinary_url:
-            raise RuntimeError("En producción defina CLOUDINARY_URL: el disco del servidor no es persistente")
+        if self.medios is None:
+            object.__setattr__(self, "medios", "bd" if self.entorno == "produccion" else "disco")
+        if self.medios not in MEDIOS:
+            raise RuntimeError(f"CREDITPYME_MEDIOS debe ser uno de {MEDIOS}")
+        if self.entorno == "produccion" and not self.cloudinary_url and self.medios == "disco":
+            raise RuntimeError("En producción el disco del servidor no es persistente: use CREDITPYME_MEDIOS=bd "
+                               "o defina CLOUDINARY_URL")
         if self.cloudinary_url:
             from app.servicios.almacen_medios import AlmacenCloudinary
             try:
@@ -166,6 +174,7 @@ class Configuracion:
             dir_medios=Path(os.environ.get("CREDITPYME_DIR_MEDIOS") or RAIZ_REPOSITORIO / "backend" / "medios"),
             cortes_intervalo_segundos=int(os.environ.get("CREDITPYME_CORTES_INTERVALO_SEGUNDOS", "0")),
             cloudinary_url=os.environ.get("CLOUDINARY_URL") or None,
+            medios=os.environ.get("CREDITPYME_MEDIOS") or None,
             admin_email=os.environ.get("CREDITPYME_ADMIN_EMAIL") or None,
             admin_clave_inicial=os.environ.get("CREDITPYME_ADMIN_CLAVE_INICIAL") or None,
         )

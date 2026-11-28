@@ -39,6 +39,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     String,
     Time,
@@ -327,6 +328,29 @@ class Producto(Base):
     precio_credito: Mapped[Decimal] = mapped_column(MONTO)
     modalidad_venta: Mapped[str] = mapped_column(String(10), server_default="AMBAS")
     estado: Mapped[str] = mapped_column(String(10), server_default="ACTIVO")
+
+
+class MedioImagen(Base):
+    """Extensión 0006: bytes de las imágenes del catálogo cuando el servidor no tiene disco persistente.
+
+    Justificación: en un alojamiento gratuito con disco efímero (Render Free) las imágenes
+    guardadas en disco se pierden al reiniciar. ``producto.imagen_url`` sigue siendo la
+    referencia pública; esta tabla solo guarda el contenido, con el nombre aleatorio que
+    genera el sistema (``<32 hex>.<ext>``).
+    """
+
+    __tablename__ = "medio_imagen"
+    __table_args__ = (
+        ck(r"nombre ~ '^[0-9a-f]{32}\.(png|jpg|webp)$'", "nombre"),
+        ck("bytes > 0 AND bytes <= 2097152", "bytes"),
+        ck("octet_length(contenido) = bytes", "bytes_cuadran"),
+        {"comment": "Imágenes del catálogo guardadas en la base (extensión del Hito 2)"},
+    )
+
+    nombre: Mapped[str] = mapped_column(String(40), primary_key=True)
+    contenido: Mapped[bytes] = mapped_column(LargeBinary)
+    bytes: Mapped[int] = mapped_column(Integer)
+    creado_en: Mapped[datetime] = mapped_column(INSTANTE, server_default=func.now())
 
 
 # ---------------------------------------------------------------------------
@@ -702,4 +726,4 @@ TABLAS_HITO1 = (
     "usuario", "negocio", "cliente", "condicion_credito", "producto", "auditoria",
     "venta", "detalle_venta", "obligacion_pago", "pago", "movimiento_cuenta", "estado_cuenta",
 )
-TABLAS_EXTENSION = ("estado_cuenta_detalle",)
+TABLAS_EXTENSION = ("estado_cuenta_detalle", "medio_imagen")

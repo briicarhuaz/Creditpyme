@@ -7,15 +7,16 @@ petición con el mismo secreto: no se usan credenciales ni servicios reales.
 import hashlib
 import secrets
 import threading
+from contextlib import contextmanager, nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from sqlalchemy import select, update
 
 from app.config import Configuracion, normalizar_url
-from app.db.modelos import Auditoria, Negocio, Producto, Usuario
+from app.db.modelos import Auditoria, MedioImagen, Negocio, Producto, Usuario
 from app.servicios import almacen_medios
-from app.servicios.almacen_medios import AlmacenCloudinary, ErrorAlmacen, firmar
+from app.servicios.almacen_medios import AlmacenBaseDatos, AlmacenCloudinary, ErrorAlmacen, firmar
 from app.servicios.arranque import crear_admin_inicial
 
 from .api_datos import poblar
@@ -43,9 +44,14 @@ def _config(**extra):
                          jwt_secreto=secrets.token_urlsafe(48), **extra)
 
 
-def test_produccion_exige_cloudinary_valido_y_oculta_secretos():
-    with pytest.raises(RuntimeError, match="CLOUDINARY_URL"):
-        _config(entorno="produccion")
+def test_produccion_nunca_usa_el_disco_efimero_y_oculta_secretos():
+    # Sin Cloudinary, producción guarda las imágenes en PostgreSQL; el disco se rechaza.
+    assert _config(entorno="produccion").medios == "bd"
+    assert _config().medios == "disco"
+    with pytest.raises(RuntimeError, match="CREDITPYME_MEDIOS=bd"):
+        _config(entorno="produccion", medios="disco")
+    with pytest.raises(RuntimeError, match="CREDITPYME_MEDIOS"):
+        _config(medios="s3")
     with pytest.raises(RuntimeError, match="cloudinary://"):
         _config(entorno="produccion", cloudinary_url="https://clave:secreto@nube")
     with pytest.raises(RuntimeError, match="juntas"):
@@ -209,3 +215,69 @@ def test_cuenta_inicial_solo_sin_plataforma_activa_y_con_cambio_obligatorio(ento
 
 def test_imagenes_locales_siguen_igual_sin_cloudinary(entorno_api):
     assert isinstance(entorno_api.app.state.almacen, almacen_medios.AlmacenLocal)
+
+
+# ---------------- Imágenes en PostgreSQL (producción sin Cloudinary) ----------------
+
+def test_api_de_imagenes_en_postgresql_persistente_y_regla_a4(entorno_api, motor):
+    """Imágenes en ``medio_imagen``: sobreviven al disco efímero, se reemplazan y se retiran."""
+    esc = poblar(entorno_api.sesion)
+    # El almacén usa su propia conexión: comparte la de la prueba para que todo se revierta al final.
+    conexion = entorno_api.sesion.connection()
+
+    class MotorDePrueba:
+        @contextmanager
+        def begin(self):
+            with conexion.begin_nested():
+                yield conexion
+
+        def connect(self):
+            return nullcontext(conexion)
+
+    almacen = AlmacenBaseDatos(MotorDePrueba())
+    entorno_api.app.state.almacen = almacen
+    http, h = entorno_api.http, iniciar(entorno_api, esc.admin_a.email)
+    p = http.post("/negocio/productos", headers=h, json=PRODUCTO).json()
+    r = http.put(f"/negocio/productos/{p['id_producto']}/imagen", headers={**h, "Content-Type": "image/png"},
+                 content=imagen("PNG"))
+    assert r.status_code == 200, r.text
+    url = r.json()["imagen_url"]
+    nombre = url.rsplit("/", 1)[1]
+    guardada = entorno_api.sesion.get(MedioImagen, nombre)
+    assert guardada is not None and guardada.bytes == len(guardada.contenido) > 0
+    assert not (entorno_api.config.dir_medios / "productos").exists()  # nada en el disco del servidor
+    servida = http.get(url)
+    assert servida.status_code == 200 and servida.headers["content-type"] == "image/png"
+    assert servida.content == guardada.contenido
+    # Reemplazo: la imagen anterior se borra de la tabla tras confirmar.
+    r2 = http.put(f"/negocio/productos/{p['id_producto']}/imagen", headers={**h, "Content-Type": "image/jpeg"},
+                  content=imagen("JPEG"))
+    assert r2.status_code == 200
+    entorno_api.sesion.expire_all()
+    assert entorno_api.sesion.get(MedioImagen, nombre) is None
+    assert http.get(url).status_code == 404 and http.get(r2.json()["imagen_url"]).status_code == 200
+    # Regla A4: negocio de baja -> la imagen deja de servirse.
+    entorno_api.sesion.execute(update(Negocio).where(Negocio.id_negocio == esc.negocio_a.id_negocio)
+                               .values(estado="INACTIVO"))
+    entorno_api.sesion.flush()
+    assert http.get(r2.json()["imagen_url"]).status_code == 404
+    entorno_api.sesion.execute(update(Negocio).where(Negocio.id_negocio == esc.negocio_a.id_negocio)
+                               .values(estado="ACTIVO"))
+    entorno_api.sesion.flush()
+    assert http.delete(f"/negocio/productos/{p['id_producto']}/imagen", headers=h).status_code == 200
+    entorno_api.sesion.expire_all()
+    assert entorno_api.sesion.scalars(select(MedioImagen)).all() == []
+
+
+def test_restricciones_de_medio_imagen(sesion):
+    from sqlalchemy.exc import IntegrityError
+    for nombre, contenido, tam in [("../x.png", b"x", 1), ("a" * 32 + ".gif", b"x", 1), ("b" * 32 + ".png", b"xy", 1)]:
+        with pytest.raises(IntegrityError), sesion.begin_nested():
+            sesion.add(MedioImagen(nombre=nombre, contenido=contenido, bytes=tam))
+            sesion.flush()
+
+
+def test_raiz_redirige_a_la_aplicacion(entorno_api):
+    r = entorno_api.http.get("/", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/app/"
+    assert entorno_api.http.get("/").status_code == 200  # /app/index.html

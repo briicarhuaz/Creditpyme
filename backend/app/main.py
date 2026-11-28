@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
@@ -63,7 +64,7 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
     app.state.reloj = reloj or RelojSistema()
     app.state.motor = motor
     app.state.fabrica_sesiones = crear_fabrica_sesiones(motor)
-    app.state.almacen = crear_almacen(config.dir_medios, config.cloudinary_url)
+    app.state.almacen = crear_almacen(config.dir_medios, config.cloudinary_url, config.medios, motor)
     app.state.limitador = LimitadorIntentos(
         max_fallos=config.login_max_fallos, max_fallos_ip=config.login_max_fallos_ip,
         ventana_segundos=config.login_ventana_segundos,
@@ -97,4 +98,9 @@ def crear_app(config: Configuracion | None = None, reloj: Reloj | None = None) -
     frontend = Path(__file__).resolve().parents[2] / "frontend"
     if (frontend / "index.html").is_file():
         app.mount("/app", StaticFiles(directory=frontend, html=True), name="frontend")
+
+        @app.get("/", include_in_schema=False)
+        def raiz():
+            # La dirección pública del despliegue abre la aplicación, no un 404 de la API.
+            return RedirectResponse("/app/", status_code=307)
     return app

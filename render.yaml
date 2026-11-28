@@ -1,15 +1,17 @@
 # Despliegue de CreditPyme en Render (plan FREE, sin costo).
-# Un solo servicio web: API FastAPI + frontend en /app/. Base de datos en Neon (Free)
-# e imágenes del catálogo en Cloudinary (Free). Los secretos NO están en este archivo:
-# Render genera el secreto JWT y los demás valores se ingresan en el panel de Render
-# (sync: false) al crear el Blueprint.
+# Un solo servicio web: API FastAPI + frontend en /app/ (la raíz / redirige allí).
+# Base de datos en Neon (Free). Las imágenes del catálogo se guardan en la misma base
+# (CREDITPYME_MEDIOS=bd, migración 0006), porque el disco de Render Free es efímero;
+# Cloudinary es opcional (definir CLOUDINARY_URL en el panel si se prefiere).
+# Los secretos NO están en este archivo: Render genera el secreto JWT y los demás
+# valores se ingresan en el panel de Render (sync: false) al crear el Blueprint.
+# Sin «branch»: Render usa la rama con la que se crea el Blueprint (main tras el merge).
 services:
   - type: web
     name: creditpyme
     runtime: python
     plan: free
     region: virginia
-    branch: despliegue-render
     buildCommand: pip install -r backend/requirements.txt
     # Migraciones Alembic al iniciar (el plan Free no tiene «pre-deploy»); un solo proceso
     # uvicorn para que la tarea de cortes no se duplique. --proxy-headers: IP real del cliente
@@ -24,6 +26,8 @@ services:
         value: "*"
       - key: CREDITPYME_ENTORNO
         value: produccion
+      - key: CREDITPYME_MEDIOS     # imágenes del catálogo en PostgreSQL (persistentes)
+        value: bd
       - key: CREDITPYME_JWT_SECRETO
         generateValue: true
       - key: CREDITPYME_JWT_MINUTOS
@@ -31,8 +35,6 @@ services:
       - key: CREDITPYME_CORTES_INTERVALO_SEGUNDOS
         value: "900"
       - key: DATABASE_URL          # cadena de conexión de Neon (con sslmode=require)
-        sync: false
-      - key: CLOUDINARY_URL        # cloudinary://<api_key>:<api_secret>@<cloud_name>
         sync: false
       - key: CREDITPYME_ADMIN_EMAIL           # primera cuenta de plataforma (retirar después)
         sync: false

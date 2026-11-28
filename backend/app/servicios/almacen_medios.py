@@ -1,14 +1,18 @@
-"""Almacenamiento de las imágenes del catálogo: disco local o Cloudinary.
+"""Almacenamiento de las imágenes del catálogo: disco local, PostgreSQL o Cloudinary.
 
 El contrato público no cambia: la URL sigue siendo ``/medios/productos/<32 hex>.<ext>``
 y el servidor comprueba en cada petición que la imagen pertenece a un producto de un
 negocio ACTIVO (auditoría A4). Solo cambia dónde se guardan los bytes:
 
 - ``AlmacenLocal``: carpeta ``<dir_medios>/productos`` (desarrollo y pruebas).
-- ``AlmacenCloudinary``: activado con ``CLOUDINARY_URL`` (``cloudinary://clave:secreto@nube``),
-  necesario en alojamientos con disco efímero. Subida y borrado firmados con la API REST
-  (SHA-1 de los parámetros + secreto); el servidor descarga la imagen para servirla, de modo
-  que el navegador nunca recibe credenciales ni la URL de Cloudinary. Sin dependencias nuevas.
+- ``AlmacenBaseDatos``: tabla ``medio_imagen`` (migración 0006). Es el almacén de producción
+  cuando no se define ``CLOUDINARY_URL``: en un alojamiento con disco efímero (Render Free)
+  las imágenes persisten en el mismo PostgreSQL gestionado, sin una tercera cuenta. Las
+  imágenes ya se normalizan y se limitan a 2 MiB, adecuado para el catálogo de un negocio pequeño.
+- ``AlmacenCloudinary``: activado con ``CLOUDINARY_URL`` (``cloudinary://clave:secreto@nube``).
+  Subida y borrado firmados con la API REST (SHA-1 de los parámetros + secreto); el servidor
+  descarga la imagen para servirla, de modo que el navegador nunca recibe credenciales ni la
+  URL de Cloudinary. Sin dependencias nuevas.
 """
 
 import hashlib
@@ -21,6 +25,11 @@ import urllib.request
 import uuid
 from pathlib import Path
 from typing import Protocol
+
+from sqlalchemy import delete, insert, select
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db.modelos import MedioImagen
 
 registro = logging.getLogger("creditpyme.medios")
 
@@ -49,6 +58,43 @@ class AlmacenLocal:
 
     def borrar(self, nombre: str) -> None:
         (self.carpeta / nombre).unlink(missing_ok=True)
+
+
+class AlmacenBaseDatos:
+    """Bytes en la tabla ``medio_imagen``, con una conexión propia por operación.
+
+    Igual que el disco local, la escritura ocurre fuera de la transacción de la petición:
+    ``catalogo.guardar_imagen`` registra el borrado ante un ROLLBACK y el de la imagen
+    anterior tras el COMMIT, de modo que nunca queda un producto apuntando a bytes ausentes.
+    """
+
+    def __init__(self, motor):
+        self.motor = motor
+
+    def __repr__(self) -> str:
+        return "AlmacenBaseDatos()"
+
+    def escribir(self, nombre: str, contenido: bytes) -> None:
+        try:
+            with self.motor.begin() as conexion:
+                conexion.execute(insert(MedioImagen).values(nombre=nombre, contenido=contenido,
+                                                            bytes=len(contenido)))
+        except SQLAlchemyError as exc:
+            raise ErrorAlmacen("PostgreSQL no guardó la imagen") from exc
+
+    def leer(self, nombre: str) -> bytes | None:
+        try:
+            with self.motor.connect() as conexion:
+                return conexion.scalar(select(MedioImagen.contenido).where(MedioImagen.nombre == nombre))
+        except SQLAlchemyError as exc:
+            raise ErrorAlmacen("PostgreSQL no disponible al leer la imagen") from exc
+
+    def borrar(self, nombre: str) -> None:
+        try:
+            with self.motor.begin() as conexion:
+                conexion.execute(delete(MedioImagen).where(MedioImagen.nombre == nombre))
+        except SQLAlchemyError:
+            registro.warning("No se pudo borrar en PostgreSQL la imagen %s", nombre)
 
 
 def firmar(parametros: dict, secreto: str) -> str:
@@ -124,5 +170,10 @@ class AlmacenCloudinary:
             registro.warning("No se pudo borrar en Cloudinary la imagen %s", nombre)
 
 
-def crear_almacen(directorio: Path, cloudinary_url: str | None) -> Almacen:
-    return AlmacenCloudinary(cloudinary_url) if cloudinary_url else AlmacenLocal(directorio)
+def crear_almacen(directorio: Path, cloudinary_url: str | None, medios: str = "disco", motor=None) -> Almacen:
+    """Cloudinary si hay URL; si no, PostgreSQL (``medios="bd"``) o el disco local."""
+    if cloudinary_url:
+        return AlmacenCloudinary(cloudinary_url)
+    if medios == "bd":
+        return AlmacenBaseDatos(motor)
+    return AlmacenLocal(directorio)

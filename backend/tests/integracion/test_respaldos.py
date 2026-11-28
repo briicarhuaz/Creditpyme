@@ -15,9 +15,10 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.db.modelos import Negocio, Usuario
+from app.db.modelos import TABLAS_EXTENSION, TABLAS_HITO1, Negocio, Usuario
 
 from .api_datos import negocio, usuario
+from .conftest import cabeza_migraciones
 
 pytestmark = pytest.mark.integracion
 SCRIPTS = Path(__file__).resolve().parents[3] / "database" / "scripts"
@@ -62,7 +63,8 @@ def test_respaldo_verifica_restauracion_aplica_retencion_y_restaura(motor, tmp_p
                 "-Registro", str(registro))
         assert r.returncode == 0, r.stdout + r.stderr
         res = json.loads(r.stdout.strip().splitlines()[-1])
-        assert res["verificacion"].startswith("ok (14 tablas")
+        # Tablas del modelo + alembic_version (15 desde la migración 0006).
+        assert res["verificacion"].startswith(f"ok ({len(TABLAS_HITO1) + len(TABLAS_EXTENSION) + 1} tablas")
         assert res["eliminados"] == 1 and not viejo.exists() and ajeno.exists()
         assert " OK {" in registro.read_text(encoding="utf-8-sig")
         r = _ps("respaldo.ps1", "-BaseDatos", "no_existe_" + token, "-Destino", str(tmp_path), "-Registro", str(registro))
@@ -72,7 +74,7 @@ def test_respaldo_verifica_restauracion_aplica_retencion_y_restaura(motor, tmp_p
 
         r = _ps("restaurar.ps1", "-Archivo", str(archivo), "-BaseDestino", destino)
         assert r.returncode == 0, r.stdout + r.stderr
-        assert json.loads(r.stdout.strip().splitlines()[-1])["version_esquema"] == "0005"
+        assert json.loads(r.stdout.strip().splitlines()[-1])["version_esquema"] == cabeza_migraciones()
         # Nunca sobre una base existente (incluida la de desarrollo).
         for base in (destino, "creditpyme"):
             r = _ps("restaurar.ps1", "-Archivo", str(archivo), "-BaseDestino", base)

@@ -54,9 +54,8 @@ def test_formato_uniforme_de_errores(entorno_api):
 
 @pytest.mark.parametrize("entorno, visible", [("desarrollo", True), ("pruebas", True), ("produccion", False)])
 def test_openapi_solo_fuera_de_produccion(motor, entorno, visible):
-    # En producción CLOUDINARY_URL es obligatoria (disco efímero); aquí basta un valor bien formado.
-    extra = {"cloudinary_url": "cloudinary://clave:secreto@nube"} if entorno == "produccion" else {}
-    with TestClient(crear_app(_config(motor.url.render_as_string(hide_password=False), entorno=entorno, **extra))) as http:
+    # En producción las imágenes van a PostgreSQL por omisión (disco efímero).
+    with TestClient(crear_app(_config(motor.url.render_as_string(hide_password=False), entorno=entorno))) as http:
         assert (http.get("/openapi.json").status_code == 200) is visible
         assert (http.get("/docs").status_code == 200) is visible
 

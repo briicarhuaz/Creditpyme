@@ -54,7 +54,7 @@ def test_restricciones_e_indices_creados(motor):
         )).all())
         disparadores = {r[0] for r in c.execute(text("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal"))}
         parcial = c.execute(text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_condicion_activa'")).scalar()
-    assert conteo["p"] == 13           # una clave primaria por tabla
+    assert conteo["p"] == 14           # una clave primaria por tabla (0006 añade medio_imagen)
     assert conteo["f"] == 21           # claves foráneas (simples y compuestas; 0002 añade id_usuario_invitado)
     assert conteo["c"] >= 70           # restricciones CHECK
     assert disparadores == {"trg_auditoria_sin_cambios", "trg_auditoria_sin_truncate",

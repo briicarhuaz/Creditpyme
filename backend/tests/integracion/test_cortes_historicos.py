@@ -14,7 +14,7 @@ from app.tiempo import a_instante
 
 from ..casos_hito1 import CASOS_PAGO_UNICO
 from .api_datos import poblar
-from .conftest import configuracion_alembic
+from .conftest import cabeza_migraciones, configuracion_alembic
 from .test_cortes import CORTE, detalle, fijar, generar
 from .test_gestion_clientes_condiciones import TEA_01
 from .test_pagos import crear_venta, pagar
@@ -175,7 +175,7 @@ def test_mismo_instante_con_distintos_dias_de_pago_no_mezcla_calendarios(entorno
     with pytest.raises(IntegrityError):
         with s.begin_nested():
             command.downgrade(configuracion_alembic(s.connection()), "0004")
-    assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0005"
+    assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == cabeza_migraciones()
     assert s.get(EstadoCuenta, filas[1].id_estado_cuenta) is not None
 
 

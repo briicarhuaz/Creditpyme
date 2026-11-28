@@ -145,6 +145,15 @@ class ClienteResumen(Esquema):
     invitacion_pendiente: bool = False
 
 
+class SalidaCreditoCliente(Esquema):
+    """Resumen de crédito por cliente (misma regla que /clientes/{id}/obligaciones)."""
+    id_cliente: int
+    moneda: str | None
+    limite_credito: Decimal | None
+    credito_utilizado: Decimal
+    credito_disponible: Decimal | None
+
+
 class EntradaCliente(Esquema):
     nombres: Texto(120)
     documento_identidad: str = Field(pattern=r"^[A-Za-z0-9]{1,12}$", description="DNI o carné de extranjería")

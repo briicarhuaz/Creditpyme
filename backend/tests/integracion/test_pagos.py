@@ -429,3 +429,32 @@ def test_pagos_concurrentes_con_commits_reales(api_real, motor, monkeypatch, mis
         capital_pagado = sum((p.monto_capital for p in s.scalars(select(Pago).where(Pago.id_cliente == id_cliente))), D("0.00"))
         assert servicio_pagos.ventas.credito_utilizado(s, id_negocio, id_cliente) == caso["capital_gracia"] - capital_pagado
         assert s.get(Venta, id_venta).estado == "VIGENTE"
+
+
+def test_credito_agregado_coincide_con_cada_cliente_y_respeta_aislamiento(entorno_api, esc):
+    """Regresión RNF-05: la pantalla Clientes usa una sola consulta con la misma regla de crédito."""
+    _, h, obligaciones = crear_venta(entorno_api, esc)
+    entorno_api.app.state.reloj = RelojFijo(a_instante(datetime(2026, 10, 1, 12)))
+    assert pagar(entorno_api, h, obligaciones[0], "1520.76").status_code == 201
+    crear_venta(entorno_api, esc, CASOS_CUOTAS["TEA-01"], ficha=esc.cliente_a2, modalidad="CUOTAS")
+    lista = entorno_api.http.get("/negocio/clientes/credito", headers=h)
+    assert lista.status_code == 200, lista.text
+    filas = {f["id_cliente"]: f for f in lista.json()}
+    propios = entorno_api.http.get("/negocio/clientes", headers=h).json()
+    assert set(filas) == {c["id_cliente"] for c in propios}
+    con_condicion = 0
+    for c in propios:
+        uno = entorno_api.http.get(f"/negocio/clientes/{c['id_cliente']}/obligaciones", headers=h).json()
+        assert D(filas[c["id_cliente"]]["credito_utilizado"]) == D(uno["credito_utilizado"])
+        disponible, esperado = filas[c["id_cliente"]]["credito_disponible"], uno["credito_disponible"]
+        assert (disponible is None and esperado is None) or D(disponible) == D(esperado)
+        con_condicion += filas[c["id_cliente"]]["moneda"] is not None
+    assert con_condicion == 2 and any(f["moneda"] is None for f in filas.values())
+    assert D(filas[esc.cliente_a2.id_cliente]["credito_utilizado"]) > 0
+    assert D(filas[esc.cliente_a1.id_cliente]["credito_utilizado"]) == 0
+    otro = iniciar(entorno_api, esc.admin_b.email)
+    ajenos = {f["id_cliente"] for f in entorno_api.http.get("/negocio/clientes/credito", headers=otro).json()}
+    assert ajenos.isdisjoint(filas)
+    cliente = iniciar(entorno_api, "multi@correo.pe")
+    assert entorno_api.http.get("/negocio/clientes/credito", headers=cliente).status_code == 403
+    assert entorno_api.http.get("/negocio/clientes/credito").status_code == 401

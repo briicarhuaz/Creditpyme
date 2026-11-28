@@ -27,6 +27,7 @@ from app.api.esquemas import (
     NegocioResumen,
     SalidaCondicion,
     SalidaCortes,
+    SalidaCreditoCliente,
     SalidaEstadoCuenta,
     SalidaEstadoCuentaResumen,
     SalidaHistorialPago,
@@ -164,6 +165,12 @@ def negocio_actual(ctx: Contexto = Depends(solo_negocio)):
 @router.get("/clientes", response_model=list[ClienteResumen], summary="Clientes del propio negocio")
 def listar_clientes(estado: Estado | None = None, ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
     return clientes.listar(sesion, ctx, estado)
+
+
+@router.get("/clientes/credito", response_model=list[SalidaCreditoCliente],
+            summary="Crédito utilizado y disponible de todos los clientes del negocio")
+def credito_clientes(ctx: Contexto = Depends(solo_negocio), sesion: Session = SESION):
+    return clientes.credito_por_cliente(sesion, ctx)
 
 
 @router.post("/clientes", response_model=ClienteResumen, status_code=status.HTTP_201_CREATED,

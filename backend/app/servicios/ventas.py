@@ -7,7 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from fastapi import Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
@@ -51,10 +51,18 @@ def credito_utilizado(sesion: Session, id_negocio: int, id_cliente: int) -> Deci
         ObligacionPago.estado != "PAGADA"))
 
 
-def presentar(sesion: Session, venta: Venta, repetida: bool = False) -> dict:
-    usado = credito_utilizado(sesion, venta.id_negocio, venta.id_cliente)
-    cond = sesion.scalars(select(CondicionCredito).where(
-        CondicionCredito.id_cliente == venta.id_cliente, CondicionCredito.estado_condicion == "ACTIVA")).one_or_none()
+def presentar(sesion: Session, venta: Venta, repetida: bool = False, cache: dict | None = None) -> dict:
+    # ``cache`` solo se usa dentro de una misma consulta de lectura (listar): crédito y
+    # condición vigente del cliente no cambian entre ventas de esa respuesta.
+    clave = (venta.id_negocio, venta.id_cliente)
+    if cache is not None and clave in cache:
+        usado, cond = cache[clave]
+    else:
+        usado = credito_utilizado(sesion, venta.id_negocio, venta.id_cliente)
+        cond = sesion.scalars(select(CondicionCredito).where(
+            CondicionCredito.id_cliente == venta.id_cliente, CondicionCredito.estado_condicion == "ACTIVA")).one_or_none()
+        if cache is not None:
+            cache[clave] = (usado, cond)
     # Si no hay condición activa, la versión de la venta conserva el límite de referencia.
     limite = cond.limite_credito if cond else sesion.get(CondicionCredito, venta.id_condicion).limite_credito
     original = sesion.get(CondicionCredito, venta.id_condicion)
@@ -80,7 +88,10 @@ def listar(sesion: Session, ctx: Contexto, id_cliente: int | None, estado: str |
         consulta = consulta.where(Venta.id_cliente == id_cliente)
     if estado is not None:
         consulta = consulta.where(Venta.estado == estado)
-    return [presentar(sesion, venta) for venta in sesion.scalars(consulta)]
+    # RNF-05: carga anticipada de cronograma y detalle, y crédito calculado una vez por cliente.
+    consulta = consulta.options(selectinload(Venta.obligaciones), selectinload(Venta.detalles))
+    cache: dict = {}
+    return [presentar(sesion, venta, cache=cache) for venta in sesion.scalars(consulta)]
 
 
 def _existente(sesion: Session, id_negocio: int, clave: str, huella: str) -> Venta | None:

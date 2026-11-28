@@ -73,7 +73,7 @@ async function monedas(ctx) {
     const propias = ventas.filter(v => v.id_cliente === id);
     return { porVenta: new Map(propias.map(v => [v.id_venta, v.moneda])), modalidad: new Map(propias.map(v => [v.id_venta, v.modalidad_financiamiento])), cuenta: condicion?.moneda || propias[0]?.moneda || 'PEN', condicion };
   }
-  const [ventas, condiciones] = await Promise.all([api('/negocio/ventas'), api(`/negocio/clientes/${id}/condiciones`)]);
+  const [ventas, condiciones] = await Promise.all([api('/negocio/ventas?id_cliente=' + id), api(`/negocio/clientes/${id}/condiciones`)]);
   const condicion = condiciones.find(c => c.estado_condicion === 'ACTIVA') || null;
   const propias = ventas.filter(v => v.id_cliente === id);
   return { porVenta: new Map(propias.map(v => [v.id_venta, v.moneda])), modalidad: new Map(propias.map(v => [v.id_venta, v.modalidad_financiamiento])), cuenta: condicion?.moneda || propias[0]?.moneda || 'PEN', condicion };

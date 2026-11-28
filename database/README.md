@@ -106,6 +106,12 @@ Todas las tablas transaccionales (`venta`, `detalle_venta`, `obligacion_pago`, `
 - **Hora de corte**: `TIME` en hora local del negocio. El motor financiero trabaja con la hora local: `app/tiempo.py` convierte de instante a hora local y viceversa con la zona del negocio.
 - **Fechas de calendario** (vencimientos, fecha de pago del ciclo): `DATE` en el calendario local del negocio.
 
+## Respaldos y restauración (RNF-07)
+
+- `scripts/respaldo.ps1`: `pg_dump -Fc` dentro del contenedor, SHA-256, verificación restaurando en una base temporal (`creditpyme_verif_*`, se elimina siempre) y comparando las filas de cada tabla, y retención (`-RetencionDias`, 14 por defecto; solo borra `creditpyme_*.dump` antiguos). Destino por defecto: `respaldos/` en la raíz (fuera de Git).
+- `scripts/restaurar.ps1 -Archivo <dump> -BaseDestino <nueva>`: comprueba el SHA-256 y restaura solo en una base que no exista.
+- Prueba automatizada: `backend/tests/integracion/test_respaldos.py`. La programación diaria (Programador de tareas o `cron`) no se instala sin autorización; comando propuesto en `docs/entrega/decisiones.md`.
+
 ## Pendiente para fases siguientes
 
 Invariantes que dependen de varias filas o de un flujo completo. Se garantizarán en la capa de servicios de la Fase 2B, dentro de una transacción, con pruebas de integración; no se resolvieron con restricciones de una sola fila porque no bastan (auditoría A3, A7):

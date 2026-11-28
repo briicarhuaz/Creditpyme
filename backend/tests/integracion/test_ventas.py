@@ -425,3 +425,20 @@ def test_concurrencia_con_commits_reales(api_real, motor, monkeypatch, misma_cla
         assert s.scalar(select(func.count()).select_from(MovimientoCuenta).where(MovimientoCuenta.id_cliente == id_cliente)) == 1
         assert s.scalar(select(func.count()).select_from(Auditoria).where(
             Auditoria.id_negocio == id_negocio, Auditoria.accion == "VENTA")) == 1
+
+
+def test_listado_optimizado_devuelve_lo_mismo_que_cada_venta(entorno_api):
+    """Regresión RNF-05: la carga anticipada y la caché por cliente no cambian la respuesta."""
+    esc = poblar(entorno_api.sesion)
+    producto, h = preparar(entorno_api, esc)
+    for n in (None, 3, 6):
+        r = entorno_api.http.post("/negocio/ventas", headers={**h, "Idempotency-Key": uuid.uuid4().hex},
+                                  json=cuerpo(esc, producto, modalidad="CUOTAS" if n else "UNICO", n=n))
+        assert r.status_code == 201, r.text
+    lista = entorno_api.http.get("/negocio/ventas", headers=h).json()
+    assert len(lista) == 3
+    for v in lista:
+        assert entorno_api.http.get(f"/negocio/ventas/{v['id_venta']}", headers=h).json() == v
+    por_cliente = entorno_api.http.get("/negocio/ventas", headers=h,
+                                       params={"id_cliente": esc.cliente_a1.id_cliente}).json()
+    assert por_cliente == [v for v in lista if v["id_cliente"] == esc.cliente_a1.id_cliente]

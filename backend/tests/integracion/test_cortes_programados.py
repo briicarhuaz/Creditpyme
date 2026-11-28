@@ -1,5 +1,6 @@
 """Fase 3D: generación periódica de cortes y detalle del listado con la compra de cada ítem."""
 
+import logging
 import secrets
 import time
 import uuid
@@ -195,3 +196,17 @@ def test_fallo_de_un_negocio_no_revierte_a_los_demas(motor, monkeypatch):
     finally:
         _desactivar(motor, ids_a)
         _desactivar(motor, ids_b)
+
+
+def test_tarea_activa_registra_su_resumen_en_el_log(motor, tmp_path, monkeypatch, caplog):
+    """Regresión: el resumen INFO debe ser visible para comprobar que la tarea corrió."""
+    monkeypatch.setattr(cortes_programados, "ejecutar_cortes",
+                        lambda *a: {"generados": [1], "existentes": 2, "sin_deuda": 3, "fallidos": []})
+    caplog.set_level(logging.INFO, logger="creditpyme.cortes")
+    with TestClient(crear_app(_config(motor, tmp_path, 60))):
+        limite = time.monotonic() + 5
+        while not any("Cortes programados" in r.getMessage() for r in caplog.records) and time.monotonic() < limite:
+            time.sleep(.02)
+    mensajes = [r.getMessage() for r in caplog.records if r.name == "creditpyme.cortes"]
+    assert any("1 nuevos, 2 existentes, 3 sin deuda, 0 negocios con fallo" in m for m in mensajes)
+    assert cortes_programados.registro.level == logging.INFO and cortes_programados.registro.handlers

@@ -20,13 +20,15 @@
   con otro negocio; el intento sobre una compartida se audita.
 """
 
+from decimal import Decimal
+
 from fastapi import Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.contexto import Contexto
 from app.api.errores import ErrorApi, no_encontrado
-from app.db.modelos import Cliente, Negocio, Usuario
+from app.db.modelos import Cliente, CondicionCredito, Negocio, ObligacionPago, Usuario
 
 from . import cuentas
 from .auditoria import aplicar_cambios, denegar_con_auditoria, registrar
@@ -50,6 +52,31 @@ def listar(sesion: Session, ctx: Contexto, estado: str | None = None) -> list[Cl
     if estado:
         consulta = consulta.where(Cliente.estado_cliente == estado)
     return list(sesion.scalars(consulta))
+
+
+def credito_por_cliente(sesion: Session, ctx: Contexto) -> list[dict]:
+    """Crédito de todos los clientes del negocio en dos consultas (pantalla Clientes, RNF-05).
+
+    Utilizado = suma de la amortización de las obligaciones no pagadas; disponible =
+    límite de la condición ACTIVA menos utilizado (sin condición: no definido).
+    """
+    id_negocio = ctx.negocio.id_negocio
+    usado = dict(sesion.execute(
+        select(ObligacionPago.id_cliente, func.sum(ObligacionPago.amortizacion))
+        .where(ObligacionPago.id_negocio == id_negocio, ObligacionPago.estado != "PAGADA")
+        .group_by(ObligacionPago.id_cliente)).all())
+    vigentes = {c.id_cliente: c for c in sesion.scalars(
+        select(CondicionCredito).join(Cliente, Cliente.id_cliente == CondicionCredito.id_cliente)
+        .where(Cliente.id_negocio == id_negocio, CondicionCredito.estado_condicion == "ACTIVA"))}
+    filas = []
+    for id_cliente in sesion.scalars(select(Cliente.id_cliente).where(Cliente.id_negocio == id_negocio)
+                                     .order_by(Cliente.id_cliente)):
+        utilizado = usado.get(id_cliente) or Decimal("0")
+        cond = vigentes.get(id_cliente)
+        filas.append({"id_cliente": id_cliente, "moneda": cond.moneda if cond else None,
+                      "limite_credito": cond.limite_credito if cond else None, "credito_utilizado": utilizado,
+                      "credito_disponible": cond.limite_credito - utilizado if cond else None})
+    return filas
 
 
 def _documento_libre(sesion: Session, ctx: Contexto, documento: str, excepto: int | None = None) -> None:

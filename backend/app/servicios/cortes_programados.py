@@ -46,8 +46,18 @@ def ejecutar_cortes(fabrica_sesiones, reloj: Reloj) -> dict:
     return resumen
 
 
+def configurar_registro() -> None:
+    """Hace visible el resumen INFO en la salida de uvicorn (sin duplicar manejadores)."""
+    if not registro.handlers:
+        manejador = logging.StreamHandler()
+        manejador.setFormatter(logging.Formatter("%(levelname)s:     %(asctime)s %(name)s %(message)s"))
+        registro.addHandler(manejador)
+    registro.setLevel(logging.INFO)
+
+
 async def programar_cortes(app, intervalo_segundos: int) -> None:
     """Bucle de la tarea: ejecuta al iniciar y luego cada intervalo."""
+    configurar_registro()
     while True:
         try:
             resumen = await asyncio.to_thread(ejecutar_cortes, app.state.fabrica_sesiones, app.state.reloj)

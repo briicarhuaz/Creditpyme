@@ -25,9 +25,30 @@ param(
   [ValidateRange(1, 3650)][int]$RetencionDias = 14,
   [string]$Contenedor = "creditpyme-postgres",
   [switch]$SinVerificar,
-  [string]$Registro = ""
+  [string]$Registro = "",
+  # Base remota (p. ej. Neon): archivo local con la URL de conexión. La URL se pasa al
+  # contenedor por la entrada estándar: no aparece en la línea de comandos ni en los registros.
+  [string]$UrlArchivo = "",
+  [string]$Etiqueta = "remota"
 )
 $ErrorActionPreference = "Stop"
+# Entrada estándar hacia docker sin BOM (PowerShell 5.1 lo antepone por defecto).
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+function Ocultar([string]$texto) { return ($texto -replace 'postgres(ql)?://\S+', '<url oculta>') }
+function Invoke-Remoto([string]$entrada, [string]$comando) {
+  # La URL viaja en la variable CREDITPYME_URL_REMOTA del proceso «docker exec» (-e sin valor:
+  # Docker la toma del entorno), nunca como argumento. Errores capturados y sin la URL.
+  $previo = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  $env:CREDITPYME_URL_REMOTA = $url
+  try {
+    if ($entrada) { $salida = $entrada | & docker exec -i -e CREDITPYME_URL_REMOTA $Contenedor sh -c $comando 2>&1 }
+    else { $salida = & docker exec -e CREDITPYME_URL_REMOTA $Contenedor sh -c $comando 2>&1 }
+    $codigo = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $previo; Remove-Item Env:CREDITPYME_URL_REMOTA -ErrorAction SilentlyContinue }
+  $texto = ($salida | ForEach-Object { "$_" }) -join "`n"
+  if ($codigo -ne 0) { throw ("Falló la operación remota: " + (Ocultar $texto)) }
+  return $texto
+}
 function Write-Registro([string]$estado, [string]$detalle) {
   if (-not $Registro) { return }
   $dir = Split-Path -Parent $Registro
@@ -53,7 +74,13 @@ if (-not $BaseDatos) {
     if ($linea) { $BaseDatos = ($linea -split '=', 2)[1].Trim().Trim('"').Trim("'") }
   }
 }
-if ($BaseDatos -notmatch '^[A-Za-z0-9_]+$') { throw "Nombre de base de datos inválido o ausente: '$BaseDatos'" }
+$url = $null
+if ($UrlArchivo) {
+  $url = (Get-Content -Raw $UrlArchivo).Trim()
+  if ($url -notmatch '^postgres(ql)?://') { throw "El archivo indicado no contiene una URL de PostgreSQL" }
+  if ($Etiqueta -notmatch '^[A-Za-z0-9_]+$') { throw "Etiqueta inválida: '$Etiqueta'" }
+  $BaseDatos = $Etiqueta
+} elseif ($BaseDatos -notmatch '^[A-Za-z0-9_]+$') { throw "Nombre de base de datos inválido o ausente: '$BaseDatos'" }
 
 function Invoke-Contenedor([string]$comando) {
   # El comando se ejecuta con sh dentro del contenedor; $POSTGRES_USER se expande allí.
@@ -61,10 +88,14 @@ function Invoke-Contenedor([string]$comando) {
   if ($LASTEXITCODE -ne 0) { throw "Falló en el contenedor ($LASTEXITCODE): $comando`n$($salida -join "`n")" }
   return $salida
 }
-function Get-Conteos([string]$base) {
+function Get-Conteos([string]$base, [switch]$Remota) {
   $sql = "select string_agg(format('%s=%s', c.relname, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text), ';' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'"
   # La consulta va por la entrada estándar: PowerShell 5.1 altera las comillas de los argumentos.
-  $salida = $sql | & docker exec -i $Contenedor sh -c "psql -U `"`$POSTGRES_USER`" -d $base -At -v ON_ERROR_STOP=1" 2>&1
+  if ($Remota) {
+    $salida = Invoke-Remoto $sql "psql `"`$CREDITPYME_URL_REMOTA`" -At -v ON_ERROR_STOP=1"
+  } else {
+    $salida = $sql | & docker exec -i $Contenedor sh -c "psql -U `"`$POSTGRES_USER`" -d $base -At -v ON_ERROR_STOP=1" 2>&1
+  }
   if ($LASTEXITCODE -ne 0) { throw "No se pudieron contar las filas de ${base}: $($salida -join ' ')" }
   $texto = ($salida | Out-String).Trim()
   if ($texto -notmatch '^alembic_version=\d+(;[a-z_]+=\d+)+$') { throw "Conteo inesperado en ${base}: $texto" }
@@ -78,7 +109,11 @@ New-Item -ItemType Directory -Force $Destino | Out-Null
 $archivo = Join-Path $Destino $nombre
 $inicio = Get-Date
 
-Invoke-Contenedor "pg_dump -U `"`$POSTGRES_USER`" -d $BaseDatos -Fc --no-owner --no-privileges -f $tmp" | Out-Null
+if ($url) {
+  Invoke-Remoto $null "pg_dump `"`$CREDITPYME_URL_REMOTA`" -Fc --no-owner --no-privileges -f $tmp" | Out-Null
+} else {
+  Invoke-Contenedor "pg_dump -U `"`$POSTGRES_USER`" -d $BaseDatos -Fc --no-owner --no-privileges -f $tmp" | Out-Null
+}
 try {
   & docker cp "${Contenedor}:$tmp" $archivo | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "No se pudo copiar el respaldo desde el contenedor" }
@@ -93,8 +128,10 @@ if (-not $SinVerificar) {
   try {
     & docker cp $archivo "${Contenedor}:$tmpRest" | Out-Null
     Invoke-Contenedor "createdb -U `"`$POSTGRES_USER`" $temporal" | Out-Null
-    Invoke-Contenedor "pg_restore -U `"`$POSTGRES_USER`" -d $temporal --no-owner --no-privileges --exit-on-error $tmpRest" | Out-Null
-    $origen = Get-Conteos $BaseDatos
+    # Los volcados de Neon incluyen opciones de columna propias (pg_attver) que PostgreSQL estándar
+    # no reconoce: se omiten solo esas líneas al restaurar en local.
+    Invoke-Contenedor "set -o pipefail; pg_restore --no-owner --no-privileges -f - $tmpRest | grep -v 'SET (pg_attver=' | psql -U `"`$POSTGRES_USER`" -d $temporal -q -v ON_ERROR_STOP=1 >/dev/null" | Out-Null
+    $origen = if ($url) { Get-Conteos $BaseDatos -Remota } else { Get-Conteos $BaseDatos }
     $copia = Get-Conteos $temporal
     if ($origen -ne $copia) { throw "La restauración no coincide con el origen.`nOrigen: $origen`nCopia:  $copia" }
     $verificacion = "ok ($(($copia -split ';').Count) tablas con el mismo número de filas)"
@@ -118,7 +155,7 @@ $resultado = [pscustomobject]@{
 Write-Registro "OK" $resultado
 $resultado
 } catch {
-  Write-Registro "ERROR" (($_ | Out-String) -replace '\s+', ' ').Trim()
+  Write-Registro "ERROR" (Ocultar ((($_ | Out-String) -replace '\s+', ' ').Trim()))
   throw
 } finally {
   if ($adquirido) { $mutex.ReleaseMutex() }

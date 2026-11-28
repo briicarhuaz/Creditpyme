@@ -38,7 +38,7 @@ $tmp = "/tmp/restaurar_" + [IO.Path]::GetFileName($Archivo)
 & docker cp $Archivo "${Contenedor}:$tmp" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "No se pudo copiar el archivo al contenedor" }
 try {
-  $salida = & docker exec $Contenedor sh -c "createdb -U `"`$POSTGRES_USER`" $BaseDestino && pg_restore -U `"`$POSTGRES_USER`" -d $BaseDestino --no-owner --no-privileges --exit-on-error $tmp" 2>&1
+  $salida = & docker exec $Contenedor sh -c "createdb -U `"`$POSTGRES_USER`" $BaseDestino && set -o pipefail; pg_restore --no-owner --no-privileges -f - $tmp | grep -v 'SET (pg_attver=' | psql -U `"`$POSTGRES_USER`" -d $BaseDestino -q -v ON_ERROR_STOP=1 >/dev/null" 2>&1
   if ($LASTEXITCODE -ne 0) { throw "Falló la restauración: $($salida -join "`n")" }
 } finally { & docker exec $Contenedor sh -c "rm -f $tmp" 2>&1 | Out-Null }
 $version = Invoke-Sql $BaseDestino "select version_num from alembic_version"

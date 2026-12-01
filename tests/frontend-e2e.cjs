@@ -174,7 +174,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     const old=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('creditpyme.sesion')).access_token);
     await logout(); assert.equal((await fetch(cfg.base+'/auth/yo',{headers:{Authorization:'Bearer '+old}})).status,401);
     await page.setViewportSize({width:390,height:844}); await login(cliente,personal,false,'CLIENTE'); await esperar('Hola, Cliente Integración');
-    await page.locator('.nav-toggle').click(); await page.locator('#main-nav').getByRole('link',{name:'Mis ventas y cuotas',exact:true}).click();
+    await page.locator('.nav-toggle').click(); await page.locator('#main-nav').getByRole('link',{name:'Mis compras y cuotas',exact:true}).click();
     await page.getByRole('button',{name:'Ver cronograma',exact:true}).click(); await esperar('Condiciones originales de la operación');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     await page.screenshot({animations:'disabled',path:evidencia('06-cliente-movil'),fullPage:true});

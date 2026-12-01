@@ -159,7 +159,7 @@ const evidencia = name => path.join(cfg.evidencias, name + '.png');
     await ir('cliente/obligaciones.html?estado=PAGADA'); await page.locator('#tabla-obligaciones tr').first().waitFor();
     await sinDesborde(); await foto('14-cliente-obligaciones-movil');
     await page.locator('.nav-toggle').click(); await page.locator('#main-nav').getByRole('button', { name: 'Mi cuenta' }).click();
-    await page.locator('#main-nav').getByRole('link', { name: 'Estados de cuenta', exact: true }).click();
+    await page.locator('#main-nav').getByRole('link', { name: 'Mis estados de cuenta', exact: true }).click();
     await page.getByRole('button', { name: 'Ver detalle', exact: true }).click(); await page.locator('#tabla-detalle-estado tr').first().waitFor();
     await sinDesborde(); await foto('15-cliente-estado-movil');
 

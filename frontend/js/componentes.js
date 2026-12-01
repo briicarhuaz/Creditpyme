@@ -6,19 +6,20 @@ export const fecha = value => value ? (value.includes('T') ? new Intl.DateTimeFo
 export const badge = estado => CP.badge(({ ACTIVO: 'Activo', INACTIVO: 'Inactivo', VIGENTE: 'Vigente', PAGADA: 'Pagada', VENCIDA: 'Vencida', PENDIENTE: 'Pendiente', CANCELADA: 'Cancelada' })[estado] || estado);
 export const btn = (text, action, id = '', secondary = true) => `<button type="button" class="btn btn--${secondary ? 'secondary' : 'primary'} btn--sm" data-action="${action}" data-id="${esc(id)}">${esc(text)}</button>`;
 export const link = (text, path) => `<a class="btn btn--secondary btn--sm" href="${url(path)}">${esc(text)}</a>`;
+const unidadTabla = (cantidad, unidad) => cantidad === 1 ? ({ registros: 'registro', usuarios: 'usuario', clientes: 'cliente', ítems: 'ítem' }[unidad] || unidad) : unidad;
 export function activar() { CP.expand(document); CP_MARCA.pintar(document); }
 export function cabecera(title, subtitle, action = '') {
   return `<div class="page-head"><div><div class="breadcrumb">CreditPyme / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><div class="page-head__actions">${action}</div></div><div id="aviso-pagina" aria-live="polite"></div>`;
 }
 // Filtros opcionales (prototipo aprobado): [{clave, etiqueta, opciones:[[valor,texto]], segmentado}]. Cada fila
 // puede ser un arreglo de celdas o {celdas, datos:{clave:valor}}; los filtros se combinan con la búsqueda.
-export function tabla(headers, rows, id = 'tabla-datos', { filtros = [], placeholder = 'Buscar…', unidad = 'registros' } = {}) {
+export function tabla(headers, rows, id = 'tabla-datos', { filtros = [], placeholder = 'Buscar…', unidad = 'registros', vacio = 'Todavía no hay registros. Los datos guardados aparecerán aquí.' } = {}) {
   const filas = rows.map(r => Array.isArray(r) ? { celdas: r, datos: {} } : r);
   const controles = filtros.map(f => f.segmentado
     ? `<div class="segmented" role="group" aria-label="${esc(f.etiqueta)}" data-tabla-filtro="${esc(f.clave)}" data-tabla="#${id}"><button type="button" aria-pressed="true" data-value="">Todos</button>${f.opciones.map(([v,t]) => `<button type="button" aria-pressed="false" data-value="${esc(v)}">${esc(t)}</button>`).join('')}</div>`
     : `<select class="select" aria-label="${esc(f.etiqueta)}" data-tabla-filtro="${esc(f.clave)}" data-tabla="#${id}"><option value="">${esc(f.todos || 'Todos')}</option>${f.opciones.map(([v,t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`).join('');
-  const cuerpo = filas.length ? filas.map(({ celdas, datos, id }) => `<tr ${id != null ? `data-id="${esc(id)}" class="fila-seleccionable" ` : ''}${Object.entries(datos || {}).map(([k,v]) => `data-f-${esc(k)}="${esc(v)}"`).join(' ')}>${celdas.map((cell, i) => `<td data-label="${esc(headers[i])}"><div class="cell-value">${cell}</div></td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}"><div class="empty-state">Todavía no hay registros. Los datos guardados aparecerán aquí.</div></td></tr>`;
-  return `<div class="card card--flush"><div class="table-toolbar"><label class="search">${CP.icon('search')}<input class="input" type="search" aria-label="Buscar en la tabla" placeholder="${esc(placeholder)}" data-buscar="#${id}"></label>${controles}<span class="subtle" data-cuenta="#${id}">${filas.length} ${esc(unidad)}</span></div><div class="table-wrap"><table class="table table--stack"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody id="${id}" data-unidad="${esc(unidad)}">${cuerpo}</tbody></table></div></div>`;
+  const cuerpo = filas.length ? filas.map(({ celdas, datos, id }) => `<tr ${id != null ? `data-id="${esc(id)}" class="fila-seleccionable" ` : ''}${Object.entries(datos || {}).map(([k,v]) => `data-f-${esc(k)}="${esc(v)}"`).join(' ')}>${celdas.map((cell, i) => `<td data-label="${esc(headers[i])}"><div class="cell-value">${cell}</div></td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}"><div class="empty-state">${esc(vacio)}</div></td></tr>`;
+  return `<div class="card card--flush"><div class="table-toolbar"><label class="search">${CP.icon('search')}<input class="input" type="search" aria-label="Buscar en la tabla" placeholder="${esc(placeholder)}" data-buscar="#${id}"></label>${controles}<span class="subtle" data-cuenta="#${id}">${filas.length} ${esc(unidadTabla(filas.length, unidad))}</span></div><div class="table-wrap"><table class="table table--stack"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody id="${id}" data-unidad="${esc(unidad)}">${cuerpo}</tbody></table></div></div>`;
 }
 function filtrarTabla(sel) {
   const tbody = document.querySelector(sel); if (!tbody) return;
@@ -31,7 +32,7 @@ function filtrarTabla(sel) {
     tr.hidden = !ok; if (ok) visibles++;
   }
   const cuenta = document.querySelector(`[data-cuenta="${sel}"]`);
-  if (cuenta) cuenta.textContent = visibles === filas.length ? `${filas.length} ${tbody.dataset.unidad}` : `${visibles} de ${filas.length} ${tbody.dataset.unidad}`;
+  if (cuenta) cuenta.textContent = visibles === filas.length ? `${filas.length} ${unidadTabla(filas.length, tbody.dataset.unidad)}` : `${visibles} de ${filas.length} ${unidadTabla(filas.length, tbody.dataset.unidad)}`;
 }
 document.addEventListener('input', e => { const sel = e.target.dataset?.buscar; if (sel) filtrarTabla(sel); });
 document.addEventListener('change', e => { if (e.target.dataset?.tablaFiltro) filtrarTabla(e.target.dataset.tabla); });

@@ -21,7 +21,7 @@ const G = {
   CLIENTE: {
     _: ['Tu portal', ['Consultas solo las cuentas que los negocios vincularon a tu nombre.', 'Los pagos se registran en el negocio; aquí ves el resultado.', 'Si olvidas tu contraseña, solicita una clave temporal al negocio.']],
     portal: ['Resumen', ['Exigible, obligaciones vencidas y crédito disponible por cada negocio.', 'Puedes aceptar o rechazar invitaciones de otros negocios.']],
-    cuotas: ['Mis ventas y cuotas', ['Cronograma de cada compra con sus condiciones originales.']],
+    cuotas: ['Mis compras y cuotas', ['Cronograma de cada compra con sus condiciones originales.']],
     'obligaciones-cliente': ['Mis obligaciones y pagos', ['Cuotas pendientes, vencidas y pagadas, con la mora calculada a hoy.', 'El historial muestra cómo se aplicó cada pago: mora, interés y capital.']],
     'cuenta-corriente-cliente': ['Mi cuenta corriente', ['Cargos y abonos de tu cuenta con el saldo después de cada movimiento.']],
     'estado-cuenta-cliente': ['Mis estados de cuenta', ['Un estado por cada cierre de ciclo, con el detalle a pagar hasta la fecha de pago.']],

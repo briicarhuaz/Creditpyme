@@ -89,22 +89,22 @@ function filaObligacion(o, moneda, esCliente) {
     ? btn('Ver pago', 'ver-pago', o.id_obligacion)
     : (esCliente ? '<span class="subtle">Paga en tu negocio</span>' : btn('Registrar pago', 'pagar', o.id_obligacion, false));
   return [
-    `Venta #${o.id_venta}<div class="cell-sub">${o.tipo_obligacion === 'CUOTA' ? 'Cuota ' + o.numero_cuota : 'Pago único'}</div>`,
+    `${esCliente ? 'Compra' : 'Venta'} #${o.id_venta}<div class="cell-sub">${o.tipo_obligacion === 'CUOTA' ? 'Cuota ' + o.numero_cuota : 'Pago único'}</div>`,
     fecha(o.fecha_vencimiento), money(o.amortizacion, moneda), money(o.interes_compensatorio, moneda), mora,
     o.estado === 'PAGADA' ? (o.pago ? `Pagado<div class="cell-sub">${fecha(o.pago.fecha_pago)}</div>` : 'Pagado') : `<b>${money(o.total_exigible, moneda)}</b>`,
     badge(o.estado), accion,
   ];
 }
 
-function resumenCuenta(r, moneda, condicion) {
+function resumenCuenta(r, moneda, condicion, esCliente) {
   // AUD-14: lo exigible a la fecha (vencido o que vence hoy, con mora) se distingue del total del cronograma.
   // AUD-02: la línea y el disponible se expresan en la moneda de la condición vigente.
   const mc = r.moneda_cuenta || moneda, t = r.totales;
-  return `<section class="card stat-strip stat-strip--4">${kpiAyuda('Exigible a la fecha', money(t.exigible_a_la_fecha, moneda), `Vencido o vence hoy · al ${fecha(r.fecha_liquidacion)}`, 'Obligaciones vencidas o que vencen hoy: capital, interés compensatorio e interés moratorio calculados por el servidor a la fecha local del negocio.')}${kpiAyuda('Interés moratorio', money(t.moratorio, moneda), 'Ya sumado en el importe vencido', 'Se calcula desde el día siguiente al vencimiento con la tasa moratoria original de cada venta (convención 30/360).')}${kpiAyuda('Total pendiente del cronograma', money(t.total_exigible, moneda), Number(t.por_vencer) > 0 ? `${money(t.por_vencer, moneda)} vencen más adelante` : 'Sin cuotas por vencer', 'Suma de todas las obligaciones no pagadas, incluidas las cuotas con vencimiento posterior. Una cuota futura puede pagarse por adelantado, pero todavía no es exigible.')}${kpiAyuda('Crédito disponible', r.credito_disponible == null ? 'Sin condición' : money(r.credito_disponible, mc), `Utilizado ${money(r.credito_utilizado, mc)}${condicion ? ' · límite ' + money(condicion.limite_credito, mc) : ''}`, 'Límite de crédito vigente menos el capital financiado pendiente de pago, en la moneda de la condición vigente.')}</section>`;
+  return `<section class="card stat-strip stat-strip--4">${kpiAyuda('Exigible a la fecha', money(t.exigible_a_la_fecha, moneda), `Vencido o vence hoy · al ${fecha(r.fecha_liquidacion)}`, 'Obligaciones vencidas o que vencen hoy: capital, interés compensatorio e interés moratorio calculados por el servidor a la fecha local del negocio.')}${kpiAyuda('Interés moratorio', money(t.moratorio, moneda), 'Ya sumado en el importe vencido', `Se calcula desde el día siguiente al vencimiento con la tasa moratoria original de cada ${esCliente ? 'compra' : 'venta'} (convención 30/360).`)}${kpiAyuda('Total pendiente del cronograma', money(t.total_exigible, moneda), Number(t.por_vencer) > 0 ? `${money(t.por_vencer, moneda)} vencen más adelante` : 'Sin cuotas por vencer', 'Suma de todas las obligaciones no pagadas, incluidas las cuotas con vencimiento posterior. Una cuota futura puede pagarse por adelantado, pero todavía no es exigible.')}${kpiAyuda('Crédito disponible', r.credito_disponible == null ? 'Sin condición' : money(r.credito_disponible, mc), `Utilizado ${money(r.credito_utilizado, mc)}${condicion ? ' · límite ' + money(condicion.limite_credito, mc) : ''}`, 'Límite de crédito vigente menos el capital financiado pendiente de pago, en la moneda de la condición vigente.')}</section>`;
 }
 
-const filaPago = (p, moneda, modalidad) => [
-  `#${p.id_pago}<div class="cell-sub">${fecha(p.fecha_pago)}</div>`, `Venta #${p.id_venta} · ${modalidad === 'CUOTAS' ? 'cuota ' + p.numero_cuota : 'pago único'}`, esc(medio(p.medio_pago)),
+const filaPago = (p, moneda, modalidad, esCliente) => [
+  `#${p.id_pago}<div class="cell-sub">${fecha(p.fecha_pago)}</div>`, `${esCliente ? 'Compra' : 'Venta'} #${p.id_venta} · ${modalidad === 'CUOTAS' ? 'cuota ' + p.numero_cuota : 'pago único'}`, esc(medio(p.medio_pago)),
   money(p.monto_pagado, moneda), money(p.monto_interes_moratorio, moneda), money(p.monto_interes_compensatorio, moneda), money(p.monto_capital, moneda), money(p.excedente, moneda),
 ];
 const ENC_PAGOS = ['Pago / fecha', 'Obligación', 'Medio', 'Entregado', 'A mora', 'A interés', 'A capital', 'Vuelto'];
@@ -131,12 +131,12 @@ export async function obligaciones(main, me) {
   const orden = { VENCIDA: 0, PENDIENTE: 1, PAGADA: 2 };
   const filas = [...r.obligaciones].sort((a, b) => orden[a.estado] - orden[b.estado] || a.fecha_vencimiento.localeCompare(b.fecha_vencimiento) || a.id_obligacion - b.id_obligacion);
   const vencidas = r.obligaciones.filter(o => o.estado === 'VENCIDA').length;
-  main.innerHTML = cabecera(titulo, sub) + selector(ctx) + resumenCuenta(r, mon.cuenta, mon.condicion)
+  main.innerHTML = cabecera(titulo, sub) + selector(ctx) + resumenCuenta(r, mon.cuenta, mon.condicion, ctx.esCliente)
     + (vencidas ? `<div class="alert alert--warn mt-16" role="status">${CP.icon('alert')}<div>${vencidas} obligación(es) vencida(s). La mora sigue aumentando hasta que se registre el pago completo.</div></div>` : '')
     + `<div class="section-head mt-24"><h2>Obligaciones</h2><div class="filtro-estado" role="group" aria-label="Filtrar por estado">${ESTADOS.map(([v, t]) => `<button type="button" class="chip ${v === filtro ? 'is-active' : ''}" data-action="filtro" data-id="${v}" aria-pressed="${v === filtro}">${t}</button>`).join('')}</div></div>`
     + tabla(['Obligación', 'Vencimiento', 'Capital', 'Interés comp.', 'Interés moratorio', 'Exigible / pagado', 'Estado', 'Acción'], filas.map(o => filaObligacion(o, moneda(o.id_venta), ctx.esCliente)), 'tabla-obligaciones')
     + `<div class="section-head mt-24"><h2>Historial de pagos</h2>${botonesExportar('csv-pagos')}</div>`
-    + tabla(ENC_PAGOS, pagos.map(p => filaPago(p, moneda(p.id_venta), mon.modalidad.get(p.id_venta))), 'tabla-pagos');
+    + tabla(ENC_PAGOS, pagos.map(p => filaPago(p, moneda(p.id_venta), mon.modalidad.get(p.id_venta), ctx.esCliente)), 'tabla-pagos');
   enlazarSelector(main, ctx);
   const recargar = () => obligaciones(main, me).then(activar);
   main.onclick = async e => {
@@ -144,7 +144,7 @@ export async function obligaciones(main, me) {
     const id = Number(b.dataset.id), o = r.obligaciones.find(x => x.id_obligacion === id);
     try {
       if (b.dataset.action === 'filtro') { const p = new URLSearchParams(location.search); if (b.dataset.id) p.set('estado', b.dataset.id); else p.delete('estado'); history.replaceState(null, '', location.pathname + '?' + p); cargando($('#tabla-obligaciones')); await recargar(); }
-      else if (b.dataset.action === 'ver-pago' && o?.pago) editar(`Pago de la venta #${o.id_venta}, ${o.tipo_obligacion === 'CUOTA' ? 'cuota ' + o.numero_cuota : 'pago único'}`, detallePago(o.pago, moneda(o.id_venta)) + `<p class="col-12 subtle">Días de atraso al pagar: ${o.dias_mora ?? 0}.</p>`, async () => {}, () => {}, { soloLectura: true });
+      else if (b.dataset.action === 'ver-pago' && o?.pago) editar(`Pago de la ${ctx.esCliente ? 'compra' : 'venta'} #${o.id_venta}, ${o.tipo_obligacion === 'CUOTA' ? 'cuota ' + o.numero_cuota : 'pago único'}`, detallePago(o.pago, moneda(o.id_venta)) + `<p class="col-12 subtle">Días de atraso al pagar: ${o.dias_mora ?? 0}.</p>`, async () => {}, () => {}, { soloLectura: true });
       else if (b.dataset.action === 'pagar') await registrarPago(id, moneda(o.id_venta), ctx, recargar);
       else if (b.dataset.action === 'csv-pagos') descargarCSV(`pagos-cliente-${ctx.elegido.id}.csv`, ['id_pago', 'fecha_pago', 'id_venta', 'numero_cuota', 'medio_pago', 'monto_entregado', 'interes_moratorio', 'interes_compensatorio', 'capital', 'vuelto'], pagos.map(p => [p.id_pago, p.fecha_pago, p.id_venta, p.numero_cuota, p.medio_pago, p.monto_pagado, p.monto_interes_moratorio, p.monto_interes_compensatorio, p.monto_capital, p.excedente]));
     } catch (err) { aviso($('#aviso-pagina'), err.message, true); }
@@ -186,7 +186,7 @@ async function registrarPago(id, moneda, ctx, recargar) {
 export async function cuentaCorriente(main, me) {
   const ctx = await contexto(me);
   const titulo = ctx.esCliente ? 'Mi cuenta corriente' : 'Cuenta corriente';
-  const sub = 'Movimientos en orden cronológico: ventas e intereses como cargos y pagos como abonos, con el saldo registrado por el servidor.';
+  const sub = ctx.esCliente ? 'Movimientos de tu cuenta en orden cronológico: compras e intereses como cargos y pagos como abonos, con el saldo de cada movimiento.' : 'Movimientos en orden cronológico: ventas e intereses como cargos y pagos como abonos, con el saldo registrado por el servidor.';
   if (!ctx.elegido) { main.innerHTML = cabecera(titulo, sub) + sinCuentas(ctx); return; }
   const [movs, mon, oblig] = await Promise.all([
     ctx.esCliente ? api('/cliente/movimientos?id_negocio=' + ctx.elegido.id_negocio) : api(`/negocio/clientes/${ctx.elegido.id}/movimientos`),
@@ -199,7 +199,7 @@ export async function cuentaCorriente(main, me) {
   main.innerHTML = cabecera(titulo, sub) + selector(ctx)
     + `<section class="card stat-strip">${kpiAyuda('Saldo de la cuenta', money(ultimo?.saldo_resultante ?? 0, saldoMon), ultimo ? 'Último movimiento: ' + fecha(ultimo.fecha) : 'Sin movimientos', 'Saldo resultante del último movimiento registrado: cargos menos abonos. La mora se carga al momento del pago.')}${kpiAyuda('Crédito utilizado', money(oblig?.credito_utilizado ?? 0, moneda), 'Capital pendiente', 'Capital financiado aún no pagado.')}${kpiAyuda('Crédito disponible', oblig?.credito_disponible == null ? 'Sin condición' : money(oblig.credito_disponible, moneda), mon.condicion ? 'Límite ' + money(mon.condicion.limite_credito, moneda) : '', 'Límite vigente menos crédito utilizado.')}</section>`
     + `<div class="section-head"><h2>Movimientos</h2>${botonesExportar('csv-movs', 'imprimir-movs')}</div><div id="zona-movimientos">`
-    + tabla(['Fecha', 'Movimiento', 'Referencia', 'Cargo', 'Abono', 'Saldo'], propios.map(m => [fecha(m.fecha), esc(TIPOS_MOV[m.tipo_movimiento] || m.tipo_movimiento), m.id_pago ? `Pago #${m.id_pago}` : m.id_venta ? `Venta #${m.id_venta}` : '—', m.tipo_movimiento === 'PAGO' ? '' : money(m.monto, m.moneda), m.tipo_movimiento === 'PAGO' ? money(m.monto, m.moneda) : '', `<b>${money(m.saldo_resultante, m.moneda)}</b>`]), 'tabla-movimientos') + '</div>';
+    + tabla(['Fecha', 'Movimiento', 'Referencia', 'Cargo', 'Abono', 'Saldo'], propios.map(m => [fecha(m.fecha), esc(ctx.esCliente && m.tipo_movimiento === 'VENTA' ? 'Compra al crédito' : TIPOS_MOV[m.tipo_movimiento] || m.tipo_movimiento), m.id_pago ? `Pago #${m.id_pago}` : m.id_venta ? `${ctx.esCliente ? 'Compra' : 'Venta'} #${m.id_venta}` : '—', m.tipo_movimiento === 'PAGO' ? '' : money(m.monto, m.moneda), m.tipo_movimiento === 'PAGO' ? money(m.monto, m.moneda) : '', `<b>${money(m.saldo_resultante, m.moneda)}</b>`]), 'tabla-movimientos') + '</div>';
   enlazarSelector(main, ctx);
   main.onclick = e => {
     const b = e.target.closest('[data-action]'); if (!b) return;
@@ -210,11 +210,11 @@ export async function cuentaCorriente(main, me) {
 
 /* ---------------- Estados de cuenta (historial de cortes) ---------------- */
 
-function detalleEstado(e, moneda, nombre) {
+function detalleEstado(e, moneda, nombre, esCliente) {
   const moras = e.detalles.filter(d => Number(d.interes_moratorio) > 0);
   return `<div class="card" id="zona-estado"><div class="card__body"><div class="section-head"><div><div class="eyebrow">Estado de cuenta #${e.id_estado_cuenta}</div><h2>${esc(nombre)}</h2></div>${botonesExportar('csv-estado', 'imprimir-estado')}</div><dl class="estado-datos mt-16"><div><dt>Fecha y hora de corte</dt><dd>${fecha(e.fecha_corte)}</dd></div><div><dt>Fecha de pago</dt><dd>${fecha(e.fecha_pago)}</dd></div><div><dt>Moneda</dt><dd>${esc(e.moneda || moneda)}</dd></div><div><dt>Generado</dt><dd>${fecha(e.fecha_generacion)}</dd></div></dl></div></div>`
-    + `<h3 class="mt-24">Compras del ciclo</h3><div class="mt-16">${tabla(['N.º', 'Compra', 'Vencimiento', 'Capital', 'Interés compensatorio', 'Interés moratorio', 'Total'], e.detalles.map(d => [String(d.orden), `${fecha(d.fecha_compra)}<div class="cell-sub">Venta #${d.id_venta} · obligación #${d.id_obligacion}</div>`, fecha(d.fecha_vencimiento), money(d.capital, moneda), money(d.interes_compensatorio, moneda), Number(d.interes_moratorio) > 0 ? `${money(d.interes_moratorio, moneda)}<div class="cell-sub">Ver ítem de mora</div>` : money(d.interes_moratorio, moneda), `<b>${money(d.total, moneda)}</b>`]), 'tabla-detalle-estado')}</div>`
-    + (moras.length ? `<h3 class="mt-24">Intereses por mora</h3><div class="mt-16">${tabla(['Ítem', 'Compra', 'Vencimiento', 'Días de mora', 'Interés moratorio'], moras.map(d => [`Intereses por mora de la obligación #${d.id_obligacion}`, `Venta #${d.id_venta}`, fecha(d.fecha_vencimiento), String(d.dias_mora), `<b>${money(d.interes_moratorio, moneda)}</b>`]), 'tabla-mora-estado')}</div>` : '')
+    + `<h3 class="mt-24">${esCliente ? 'Compras' : 'Ventas'} del ciclo</h3><div class="mt-16">${tabla(['N.º', esCliente ? 'Compra' : 'Venta', 'Vencimiento', 'Capital', 'Interés compensatorio', 'Interés moratorio', 'Total'], e.detalles.map(d => [String(d.orden), `${fecha(d.fecha_compra)}<div class="cell-sub">${esCliente ? 'Compra' : 'Venta'} #${d.id_venta} · obligación #${d.id_obligacion}</div>`, fecha(d.fecha_vencimiento), money(d.capital, moneda), money(d.interes_compensatorio, moneda), Number(d.interes_moratorio) > 0 ? `${money(d.interes_moratorio, moneda)}<div class="cell-sub">Ver ítem de mora</div>` : money(d.interes_moratorio, moneda), `<b>${money(d.total, moneda)}</b>`]), 'tabla-detalle-estado')}</div>`
+    + (moras.length ? `<h3 class="mt-24">Intereses por mora</h3><div class="mt-16">${tabla(['Ítem', esCliente ? 'Compra' : 'Venta', 'Vencimiento', 'Días de mora', 'Interés moratorio'], moras.map(d => [`Intereses por mora de la obligación #${d.id_obligacion}`, `${esCliente ? 'Compra' : 'Venta'} #${d.id_venta}`, fecha(d.fecha_vencimiento), String(d.dias_mora), `<b>${money(d.interes_moratorio, moneda)}</b>`]), 'tabla-mora-estado')}</div>` : '')
     + `<section class="card stat-strip stat-strip--4 mt-16">${kpi('Capital', money(e.total_capital, moneda))}${kpi('Interés compensatorio', money(e.total_compensatorio, moneda))}${kpi('Interés moratorio', money(e.total_moratorio, moneda))}${kpi('Total a pagar', money(e.total_pagar, moneda), 'Hasta la fecha de pago')}</section>`
     + `<p class="subtle mt-16">Fotografía histórica al corte: no cambia con pagos posteriores. Para el exigible actualizado consulta Obligaciones y pagos.</p>`;
 }
@@ -242,7 +242,7 @@ export async function estadosCuenta(main, me) {
     const zona = $('#detalle-estado'); cargando(zona);
     try {
       actual = await api(ctx.esCliente ? `/cliente/estados-cuenta/${id}?id_negocio=${ctx.elegido.id_negocio}` : `/negocio/estados-cuenta/${id}`);
-      zona.innerHTML = detalleEstado(actual, actual.moneda || mon.cuenta, ctx.elegido.nombre);
+      zona.innerHTML = detalleEstado(actual, actual.moneda || mon.cuenta, ctx.elegido.nombre, ctx.esCliente);
       const p = new URLSearchParams(location.search); p.set('estado', id); history.replaceState(null, '', location.pathname + '?' + p);
       activar(); zona.scrollIntoView({ block: 'start' });
     } catch (err) { aviso(zona, err.message, true); }

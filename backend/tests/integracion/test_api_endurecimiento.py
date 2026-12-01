@@ -1,4 +1,4 @@
-"""Correcciones de la auditoría de Codex (2B-1): commit antes de responder, commit real, limitación de intentos,
+"""Pruebas de endurecimiento de la API (2B-1): commit antes de responder, commit real, limitación de intentos,
 reclamos anómalos, cobertura completa de permisos, cliente multi-negocio y aislamiento del fallo de acceso."""
 
 import uuid
